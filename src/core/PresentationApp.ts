@@ -53,6 +53,7 @@ export class PresentationApp {
   private slides: SlideDescriptor[] = [];
   private samples: ParticleSampleData[] = [];
   private activeLiveController: LiveSlideController | null = null;
+  private activeDeckId: string | null = null;
   private state: PresentationState;
   private targetIndex = 0;
 
@@ -74,7 +75,7 @@ export class PresentationApp {
       curtain: 'none',
       isFullscreen: Boolean(document.fullscreenElement),
       jumpBuffer: '',
-      deckTitle: '內建全功能示範簡報',
+      deckTitle: '粒子轉場簡報系統',
     };
 
     this.hud = new PresentationHud(dom.hudRootEl, {
@@ -95,10 +96,8 @@ export class PresentationApp {
       onSelectDeck: async (deckId) => {
         await this.handleSelectDeck(deckId);
       },
-      onLoadDemo: async () => {
-        const deck = await this.deckManager.loadDemoDeck();
-        await this.loadResolvedDeck(deck, false);
-        this.hud.showToast('已切回內建全功能示範簡報');
+      onReturnToLauncher: async () => {
+        await this.enterLauncherMode();
       },
     });
 
@@ -155,7 +154,9 @@ export class PresentationApp {
       cycleQuality: () => this.cycleQuality(),
       toggleHud: () => {
         const pinned = this.hud.togglePinnedDock();
-        this.hud.showToast(pinned ? '已釘選底部控制列（按 H 隱藏）' : '已隱藏控制列');
+        if (this.slides.length > 0) {
+          this.hud.showToast(pinned ? '已釘選底部控制列（按 H 隱藏）' : '已隱藏控制列');
+        }
       },
       openImport: () => this.dropzone.openModal(),
       toggleClipPause: () => this.toggleActiveClipPause(),
@@ -181,13 +182,44 @@ export class PresentationApp {
     this.state.status = 'loading';
     try {
       const deck = await this.deckManager.loadInitialDeck();
-      await this.loadResolvedDeck(deck, true, true);
+      if (deck) {
+        await this.loadResolvedDeck(deck, true, true);
+        return;
+      }
+      await this.enterLauncherMode();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '載入簡報清單失敗';
-      this.hud.showToast(`${msg}，已改載入內建示範簡報`, 'warn');
-      const fallbackDeck = await this.deckManager.loadDemoDeck();
-      await this.loadResolvedDeck(fallbackDeck, true, true);
+      const msg = err instanceof Error ? err.message : '載入指定簡報失敗';
+      this.hud.showToast(`${msg}，已返回首頁大廳`, 'warn');
+      await this.enterLauncherMode();
     }
+  }
+
+  public async enterLauncherMode(): Promise<void> {
+    this.transitionManager.cancel();
+    this.unmountActiveLiveSlide();
+    this.dom.slideLayerEl.classList.remove('is-masked');
+    this.dom.slideLayerEl.replaceChildren();
+    this.disposeSamples();
+    await this.deckManager.releaseActiveResources();
+
+    if (this.curtain.clear()) {
+      this.state.curtain = 'none';
+    }
+
+    this.slides = [];
+    this.activeDeckId = null;
+    this.targetIndex = 0;
+    this.state.status = 'idle';
+    this.state.currentIndex = 0;
+    this.state.totalSlides = 0;
+    this.state.jumpBuffer = '';
+    this.state.deckTitle = '粒子轉場簡報系統';
+
+    this.hud.setDeckActive(false);
+    this.syncHud();
+    this.syncUrl(null, null);
+    this.dropzone.setCatalog(this.deckManager.getCatalog(), null);
+    this.dropzone.openLauncher();
   }
 
   public async loadDeck(
@@ -237,8 +269,10 @@ export class PresentationApp {
     this.targetIndex = initialIdx;
     this.state.status = 'presenting';
 
+    this.hud.setDeckActive(true);
+    this.dropzone.forceClose();
     this.renderStaticSlide(initialIdx);
-    this.input.syncHash(initialIdx);
+    this.syncUrl(this.activeDeckId, initialIdx);
     this.syncHud();
   }
 
@@ -250,7 +284,8 @@ export class PresentationApp {
     if (deck.defaultPreset && PRESET_MAP[deck.defaultPreset]) {
       this.state.preset = deck.defaultPreset;
     }
-    this.dropzone.setCatalog(this.deckManager.getCatalog(), deck.deckId);
+    this.activeDeckId = deck.deckId ?? null;
+    this.dropzone.setCatalog(this.deckManager.getCatalog(), this.activeDeckId);
     await this.loadDeck(deck.slides, deck.title, showProgress, respectUrlHash);
   }
 
@@ -260,14 +295,18 @@ export class PresentationApp {
       const deck = await this.deckManager.loadDeckById(deckId);
       if (!deck) {
         this.dropzone.hideLoading();
+        if (this.slides.length === 0) this.dropzone.openLauncher();
         return;
       }
-      await this.loadResolvedDeck(deck, deck.sourceKind !== 'demo', false);
-      this.hud.showToast(`已切換簡報：「${deck.title}」（共 ${deck.slides.length} 頁）`);
+      await this.loadResolvedDeck(deck, true, false);
+      this.hud.showToast(`已載入簡報：「${deck.title}」（共 ${deck.slides.length} 頁）`);
     } catch (err) {
       this.dropzone.hideLoading();
       const message = err instanceof Error ? err.message : '切換簡報失敗';
       this.hud.showToast(message, 'warn');
+      if (this.slides.length === 0) {
+        this.dropzone.openLauncher();
+      }
     }
   }
 
@@ -281,6 +320,24 @@ export class PresentationApp {
       this.dropzone.hideLoading();
       const message = err instanceof Error ? err.message : '匯入簡報失敗，請確認檔案格式';
       this.hud.showToast(message, 'warn');
+      if (this.slides.length === 0) {
+        this.dropzone.openLauncher();
+      }
+    }
+  }
+
+  private syncUrl(deckId: string | null, zeroBasedIndex: number | null): void {
+    const url = new URL(window.location.href);
+    if (deckId) {
+      url.searchParams.set('deck', deckId);
+    } else {
+      url.searchParams.delete('deck');
+    }
+    url.hash = zeroBasedIndex !== null ? `#${zeroBasedIndex + 1}` : '';
+    const target = `${url.pathname}${url.search}${url.hash}`;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (target !== current) {
+      window.history.replaceState(null, '', target);
     }
   }
 

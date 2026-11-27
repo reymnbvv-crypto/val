@@ -82,6 +82,16 @@ export class SlideDeckManager {
     return [...this.catalog];
   }
 
+  public getRequestedDeckId(): string | null {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('deck')?.trim();
+    return id && id.length > 0 ? id : null;
+  }
+
+  public async releaseActiveResources(): Promise<void> {
+    await this.releasePreviousResources();
+  }
+
   public async loadCatalog(): Promise<DeckCatalogEntry[]> {
     try {
       const res = await fetch('./decks/decks.json', { cache: 'no-store' });
@@ -89,7 +99,7 @@ export class SlideDeckManager {
         const parsed = (await res.json()) as DeckCatalogFile;
         this.defaultDeckId = parsed.defaultDeck?.trim() || null;
         if (Array.isArray(parsed.decks) && parsed.decks.length > 0) {
-          this.catalog = parsed.decks;
+          this.catalog = this.sortCatalogEntries(parsed.decks);
           return this.getCatalog();
         }
       }
@@ -100,46 +110,53 @@ export class SlideDeckManager {
     this.catalog = [
       {
         id: 'demo',
-        title: '內建全功能示範簡報',
-        description: '靜態頁、即時程式碼短片與多元素粒子互轉',
+        title: '效果demo',
+        description: '展示四大粒子轉場風格、程式碼短片、互動 HTML、SVG 輪廓與 3D 點雲互轉（11 頁）',
         builtIn: true,
+        pinned: true,
       },
     ];
     return this.getCatalog();
   }
 
   /**
-   * 啟動載入優先順序：
-   * 1. 網址參數 `?deck=<id>`
-   * 2. `./slides/manifest.json`（若有填入 pdf 或 slides）
-   * 3. `decks.json` 指定之 `defaultDeck`
-   * 4. 內建範例簡報
+   * 依「置頂優先（如效果demo），其餘依 updatedAt 由新到舊」穩定排序。
    */
-  public async loadInitialDeck(): Promise<ResolvedDeck> {
+  private sortCatalogEntries(entries: DeckCatalogEntry[]): DeckCatalogEntry[] {
+    return entries
+      .map((entry, idx) => ({ entry, idx }))
+      .sort((a, b) => {
+        const pinDiff = Number(Boolean(b.entry.pinned)) - Number(Boolean(a.entry.pinned));
+        if (pinDiff !== 0) return pinDiff;
+
+        const timeA = a.entry.updatedAt ? Date.parse(a.entry.updatedAt) : Number.NaN;
+        const timeB = b.entry.updatedAt ? Date.parse(b.entry.updatedAt) : Number.NaN;
+        const validA = Number.isFinite(timeA);
+        const validB = Number.isFinite(timeB);
+        if (validA && validB && timeB !== timeA) return timeB - timeA;
+        if (validA !== validB) return validB ? 1 : -1;
+
+        return a.idx - b.idx;
+      })
+      .map((item) => item.entry);
+  }
+
+  /**
+   * 若網址含 `?deck=<id>` 則直接解析該簡報；否則回傳 null 交由主程式呈現首頁大廳。
+   */
+  public async loadInitialDeck(): Promise<ResolvedDeck | null> {
     await this.loadCatalog();
 
-    const params = new URLSearchParams(window.location.search);
-    const requestedDeckId = params.get('deck')?.trim();
+    const requestedDeckId = this.getRequestedDeckId();
     if (requestedDeckId) {
-      const found = await this.loadDeckById(requestedDeckId);
-      if (found) return found;
+      return this.loadDeckById(requestedDeckId);
     }
 
-    const fromDefault = await this.tryLoadManifestUrl('./slides/manifest.json', 'default-slides');
-    if (fromDefault) {
-      return fromDefault;
+    if (this.defaultDeckId) {
+      return this.loadDeckById(this.defaultDeckId);
     }
 
-    if (this.defaultDeckId && this.defaultDeckId !== 'demo') {
-      try {
-        const defaultDeck = await this.loadDeckById(this.defaultDeckId);
-        if (defaultDeck) return defaultDeck;
-      } catch {
-        // 預設場次載入失敗時優雅退回內建示範簡報
-      }
-    }
-
-    return this.loadDemoDeck();
+    return null;
   }
 
   public async loadDeckById(deckId: string): Promise<ResolvedDeck | null> {
@@ -162,9 +179,10 @@ export class SlideDeckManager {
 
   public async loadDemoDeck(): Promise<ResolvedDeck> {
     await this.releasePreviousResources();
+    const entry = this.catalog.find((d) => d.id === 'demo');
     return {
       deckId: 'demo',
-      title: '內建全功能示範簡報',
+      title: entry?.title ?? '效果demo',
       slides: createDemoSlides(),
       sourceKind: 'demo',
     };

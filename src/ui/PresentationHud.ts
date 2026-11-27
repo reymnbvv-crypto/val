@@ -44,6 +44,7 @@ export class PresentationHud {
 
   private readonly toastEl: HTMLDivElement;
   private readonly jumpBadgeEl: HTMLDivElement;
+  private readonly hoverZoneEl: HTMLDivElement;
   private readonly dockEl: HTMLDivElement;
   private readonly counterEl: HTMLSpanElement;
   private readonly qualityBtn: HTMLButtonElement;
@@ -60,6 +61,7 @@ export class PresentationHud {
   private pinnedVisible = false;
   private hoverVisible = false;
   private helpOpen = false;
+  private deckActive = false;
 
   constructor(rootEl: HTMLElement, callbacks: HudCallbacks) {
     this.rootEl = rootEl;
@@ -76,10 +78,10 @@ export class PresentationHud {
     this.jumpBadgeEl.className = 'hud-jump-badge';
 
     // 底部移入感應區
-    const hoverZone = document.createElement('div');
-    hoverZone.className = 'hud-bottom-hover-zone';
-    hoverZone.addEventListener('mouseenter', this.handleDockEnter);
-    hoverZone.addEventListener('mouseleave', this.handleDockLeave);
+    this.hoverZoneEl = document.createElement('div');
+    this.hoverZoneEl.className = 'hud-bottom-hover-zone';
+    this.hoverZoneEl.addEventListener('mouseenter', this.handleDockEnter);
+    this.hoverZoneEl.addEventListener('mouseleave', this.handleDockLeave);
 
     // 底部控制列
     this.dockEl = document.createElement('div');
@@ -120,7 +122,7 @@ export class PresentationHud {
     this.modeBtn.title = '快捷鍵 T：緊急降級開關';
     engineGroup.append(this.qualityBtn, this.modeBtn);
 
-    // 舞台輔助群組（黑幕、白幕、匯入、全螢幕、說明）
+    // 舞台輔助群組（黑幕、白幕、簡報大廳、全螢幕、說明）
     const utilGroup = this.createGroup();
     this.blackBtn = this.createButton('黑幕', 'btn-black-curtain', () =>
       this.callbacks.onToggleCurtain('black'),
@@ -133,10 +135,10 @@ export class PresentationHud {
     this.whiteBtn.title = '快捷鍵 W 或 ,';
 
     if (this.callbacks.onRequestImport) {
-      this.importBtn = this.createButton('匯入簡報', 'btn-import-deck', () =>
+      this.importBtn = this.createButton('簡報大廳', 'btn-import-deck', () =>
         this.callbacks.onRequestImport?.(),
       );
-      this.importBtn.title = '快捷鍵 O（英文字母）或單按 0：切換庫內簡報／匯入本機檔案';
+      this.importBtn.title = '快捷鍵 O（英文字母）或單按 0：切換庫內簡報／匯入本機檔案／回大廳';
     } else {
       this.importBtn = null;
     }
@@ -168,10 +170,11 @@ export class PresentationHud {
     this.rootEl.append(
       this.toastEl,
       this.jumpBadgeEl,
-      hoverZone,
+      this.hoverZoneEl,
       this.dockEl,
       this.helpBackdropEl,
     );
+    this.setDeckActive(false);
   }
 
   public updateState(state: PresentationState): void {
@@ -216,7 +219,19 @@ export class PresentationHud {
     }, 1500);
   }
 
+  public setDeckActive(active: boolean): void {
+    this.deckActive = active;
+    this.hoverZoneEl.style.display = active ? '' : 'none';
+    if (!active) {
+      this.hoverVisible = false;
+      this.pinnedVisible = false;
+      this.setHelpOpen(false);
+    }
+    this.syncDockVisibility();
+  }
+
   public togglePinnedDock(): boolean {
+    if (!this.deckActive) return false;
     this.pinnedVisible = !this.pinnedVisible;
     this.syncDockVisibility();
     return this.pinnedVisible;
@@ -239,6 +254,7 @@ export class PresentationHud {
   }
 
   private readonly handleDockEnter = (): void => {
+    if (!this.deckActive) return;
     if (this.hoverHideTimer !== null) {
       window.clearTimeout(this.hoverHideTimer);
       this.hoverHideTimer = null;
@@ -258,7 +274,10 @@ export class PresentationHud {
   };
 
   private syncDockVisibility(): void {
-    this.dockEl.classList.toggle('is-visible', this.pinnedVisible || this.hoverVisible);
+    this.dockEl.classList.toggle(
+      'is-visible',
+      this.deckActive && (this.pinnedVisible || this.hoverVisible),
+    );
   }
 
   private createGroup(): HTMLDivElement {

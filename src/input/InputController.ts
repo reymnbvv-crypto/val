@@ -74,7 +74,11 @@ export class InputController {
   public syncHash(zeroBasedIndex: number): void {
     const targetHash = `#${zeroBasedIndex + 1}`;
     if (window.location.hash !== targetHash) {
-      window.history.replaceState(null, '', targetHash);
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}${targetHash}`,
+      );
     }
   }
 

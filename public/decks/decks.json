@@ -1,23 +1,18 @@
 {
-  "defaultDeck": "disease-vector-demo",
   "decks": [
+    {
+      "id": "demo",
+      "title": "效果demo",
+      "description": "展示四大粒子轉場風格、程式碼短片、互動 HTML、SVG 輪廓與 3D 點雲互轉（11 頁）",
+      "builtIn": true,
+      "pinned": true
+    },
     {
       "id": "disease-vector-demo",
       "title": "疾病媒介demo",
-      "description": "黑死病課堂報告（20 頁 PDF ＋ 第 3 頁後歐洲擴散動態地圖 ＋ 第 7 頁後 3D 鼠疫桿菌展示）",
-      "manifestUrl": "./decks/disease-vector-demo/manifest.json"
-    },
-    {
-      "id": "demo",
-      "title": "內建全功能示範簡報",
-      "description": "展示靜態頁、即時程式碼短片、互動 DOM、SVG 輪廓與 3D 點雲互轉",
-      "builtIn": true
-    },
-    {
-      "id": "default-slides",
-      "title": "主簡報資料夾（public/slides）",
-      "description": "讀取 public/slides/manifest.json（填入 PDF 或圖片後即自動放映）",
-      "manifestUrl": "./slides/manifest.json"
+      "description": "黑死病課堂報告（20 頁 PDF ＋ 第 3 頁後歐洲擴散動態地圖 ＋ 第 7 頁後 3D 鼠疫桿菌展示，共 22 頁）",
+      "manifestUrl": "./decks/disease-vector-demo/manifest.json",
+      "updatedAt": "2026-11-27T10:28:00+08:00"
     }
   ]
 }

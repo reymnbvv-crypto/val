@@ -48,6 +48,10 @@ export interface DeckCatalogEntry {
   description?: string;
   manifestUrl?: string;
   builtIn?: boolean;
+  /** 是否固定置頂於選單最前（如「效果demo」） */
+  pinned?: boolean;
+  /** ISO 8601 最後修改時間（非置頂項目依此由新到舊排序） */
+  updatedAt?: string;
 }
 
 export interface SlideDescriptor {
