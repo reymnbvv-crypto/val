@@ -79,10 +79,16 @@ ParticleState computeParticleState(
   vec2 origin,
   float useCapturedStart,
   float packed8Bit,
+  float useFromCloud,
+  float useToCloud,
   sampler2D fromTex,
   sampler2D toTex,
   sampler2D capturedPosTex,
   sampler2D capturedColorTex,
+  sampler2D fromCloudPosTex,
+  sampler2D fromCloudColorTex,
+  sampler2D toCloudPosTex,
+  sampler2D toCloudColorTex,
   vec3 fromBgColor,
   vec3 toBgColor
 ) {
@@ -111,6 +117,22 @@ ParticleState computeParticleState(
     startScale = max(0.25, capPos.w);
     startColor = capCol.rgb;
     startSalience = capCol.a;
+  } else if (useFromCloud > 0.5) {
+    vec4 cloudPos = decodeCapturedPosition(texture2D(fromCloudPosTex, uv), 1.0);
+    vec4 cloudCol = texture2D(fromCloudColorTex, uv);
+    startPos = cloudPos.xyz;
+    startColor = cloudCol.rgb;
+    startSalience = 1.0;
+  }
+
+  vec3 targetPos = planePos;
+  vec3 targetColor = toSample.rgb;
+  if (useToCloud > 0.5) {
+    vec4 cloudPos = decodeCapturedPosition(texture2D(toCloudPosTex, uv), 1.0);
+    vec4 cloudCol = texture2D(toCloudColorTex, uv);
+    targetPos = cloudPos.xyz;
+    targetColor = cloudCol.rgb;
+    toSalience = 1.0;
   }
 
   float combinedSalience = max(startSalience, toSalience);
@@ -121,11 +143,10 @@ ParticleState computeParticleState(
   float localRaw = clamp((progress - stagger * staggerSpan) / max(0.001, 1.0 - staggerSpan), 0.0, 1.0);
   float localT = easeInOutCubic(localRaw);
 
-  // sin(πt) 中段擾動包絡線：t=0 與 t=1 必為 0，確保頭尾 100% 精準貼合畫面
+  // sin(πt) 中段擾動包絡線：t=0 與 t=1 必為 0，確保頭尾 100% 精準貼合畫面或 3D 網格／SVG 輪廓
   float midWeight = sin(localT * PI);
   float turbulenceBoost = mix(0.32, 1.0, combinedSalience);
 
-  vec3 targetPos = planePos;
   vec3 basePos = mix(startPos, targetPos, localT);
   vec3 offset = vec3(0.0);
   float midSizeBoost = 1.0;
@@ -133,7 +154,7 @@ ParticleState computeParticleState(
   // 各預設風格之 3D 物理位移
   if (preset < 0.5) {
     // 0: 方向性掃描解構
-    vec3 swirl = curlNoise(vec3(planePos.xy * 1.45, time * 0.45 + rnd * 0.6));
+    vec3 swirl = curlNoise(vec3(basePos.xy * 1.45, time * 0.45 + rnd * 0.6));
     float arcX = -direction * 0.24 * midWeight * (0.4 + rnd * 0.8);
     float arcY = (rnd3.y - 0.5) * 0.22 * midWeight + swirl.y * 0.16 * midWeight;
     float arcZ = (0.28 + rnd3.z * 0.46) * midWeight + swirl.z * 0.14 * midWeight;
@@ -141,14 +162,14 @@ ParticleState computeParticleState(
     midSizeBoost = 1.0 + 0.55 * midWeight * combinedSalience;
   } else if (preset < 1.5) {
     // 1: 微風流體飄散（3D Curl Noise 絲帶渦流）
-    vec3 flow = curlNoise(vec3(planePos.xy * 1.18 + vec2(-direction * localT * 0.8, 0.0), time * 0.55));
-    vec3 fine = curlNoise(vec3(planePos.xy * 2.75, time * 0.75 + 11.4));
+    vec3 flow = curlNoise(vec3(basePos.xy * 1.18 + vec2(-direction * localT * 0.8, 0.0), time * 0.55));
+    vec3 fine = curlNoise(vec3(basePos.xy * 2.75, time * 0.75 + 11.4));
     vec3 breeze = vec3(-direction * 0.36, 0.16 + (rnd3.y - 0.5) * 0.18, 0.22);
     offset = (flow * 0.48 + fine * 0.14 + breeze) * midWeight * turbulenceBoost;
     midSizeBoost = 1.0 + 0.68 * midWeight * combinedSalience;
   } else if (preset < 2.5) {
     // 2: 3D 景深爆發重組（徑向擴張 + 透視前後景深 + 輕微軌道旋轉）
-    vec2 radialVec = planePos.xy - vec2((origin.x - 0.5) * 2.0 * ASPECT, (origin.y - 0.5) * 2.0);
+    vec2 radialVec = basePos.xy - vec2((origin.x - 0.5) * 2.0 * ASPECT, (origin.y - 0.5) * 2.0);
     float rLen = length(radialVec) + 0.001;
     vec2 radialDir = radialVec / rLen;
     float spinAngle = midWeight * direction * (0.35 + rnd * 0.45) * turbulenceBoost;
@@ -172,16 +193,14 @@ ParticleState computeParticleState(
 
   // 顏色過渡＋中段極細微高光提亮（像素風格附帶微小數位光澤）
   float colorMix = smoothstep(0.18, 0.82, localT);
-  vec3 finalColor = mix(startColor, toSample.rgb, colorMix);
+  vec3 finalColor = mix(startColor, targetColor, colorMix);
   float shimmer = midWeight * combinedSalience * (preset > 2.5 ? 0.14 : 0.07);
   finalColor = min(vec3(1.0), finalColor + vec3(shimmer));
 
   // 粒子數／背景對齊：
-  // 前景消失至背景 -> 零縮放淡出；背景凝聚成前景 -> 零縮放淡入；純背景像素於中段柔和淡去避免雜點
   float activeMask = mix(startSalience, toSalience, colorMix);
   float endpointLock = 1.0 - smoothstep(0.0, 0.08, localT) * (1.0 - smoothstep(0.92, 1.0, localT));
 
-  // 在 3D 爆發與像素格點模式下保留較多整體畫面質感，在掃描與微風模式下強調前景純淨度
   float bgVisibility = (preset > 1.5) ? 0.62 : 0.22;
   float midAlpha = mix(bgVisibility, 1.0, smoothstep(0.02, 0.45, activeMask));
   float alpha = mix(midAlpha, 1.0, endpointLock);

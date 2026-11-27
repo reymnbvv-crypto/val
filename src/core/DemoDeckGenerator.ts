@@ -509,9 +509,107 @@ function drawWrappedText(
   }
 }
 
+function createInteractiveHtmlSlide(): HTMLElement {
+  const root = document.createElement('div');
+  root.className = 'demo-html-slide';
+
+  const tabContent: Record<string, string> = {
+    pdf: '直接沿用 Canva / PowerPoint / Google Slides 匯出的 PDF，全數預載至 GPU 貼圖，零跑版、60–120 FPS 最穩。',
+    clip: '用 LLM 產出幾 KB 的獨立 HTML 程式碼短片，4K 永遠銳利，離開該頁瞬間自動捕捉當下動態畫面打散為粒子。',
+    hybrid: '本頁即是真實互動 HTML（DomRasterSampler）：點選左側頁籤或拖動右側滑桿，再按下一頁，粒子會直接由你操作後的最新畫面解構重組！',
+  };
+
+  root.innerHTML = `
+    <div>
+      <div class="demo-html-eyebrow">INTERACTIVE HTML SLIDE  ·  DOM RASTER SAMPLER</div>
+      <h1 class="demo-html-title">頁內真實互動 DOM × 粒子轉場</h1>
+      <p class="demo-html-sub">操作下方按鈕與滑桿（不會誤觸翻頁），操作後按空白鍵或 → 體驗即時快照粒子化</p>
+    </div>
+    <div class="demo-html-workbench" data-interactive="true">
+      <div class="demo-html-card">
+        <div class="demo-html-card-title">混合架構模式切換（點擊實測）</div>
+        <div class="demo-html-tabs">
+          <button type="button" class="demo-html-tab is-active" data-tab="hybrid">互動 DOM 頁</button>
+          <button type="button" class="demo-html-tab" data-tab="clip">程式碼短片</button>
+          <button type="button" class="demo-html-tab" data-tab="pdf">PDF 靜態底層</button>
+        </div>
+        <div class="demo-html-copy" id="demo-html-copy">${tabContent.hybrid}</div>
+      </div>
+      <div class="demo-html-card">
+        <div class="demo-html-card-title">即時動態估算儀表（拖曳實測）</div>
+        <div class="demo-html-slider-row">
+          <span>模擬演講頁數負載</span>
+          <span class="demo-html-slider-val" id="demo-html-val">24 頁 · 18 MB</span>
+        </div>
+        <input class="demo-html-range" id="demo-html-range" type="range" min="6" max="80" value="24" />
+        <div class="demo-html-meter-track">
+          <div class="demo-html-meter-fill" id="demo-html-fill" style="width: 30%"></div>
+        </div>
+      </div>
+    </div>
+    <div class="demo-html-footer">
+      <span>MODERN-SCREENSHOT OFFLINE SNAPSHOT</span>
+      <span>CLICK OUTSIDE PANEL OR PRESS SPACE FOR NEXT</span>
+    </div>
+  `;
+
+  const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('.demo-html-tab'));
+  const copyEl = root.querySelector<HTMLElement>('#demo-html-copy');
+  for (const btn of tabs) {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const key = btn.dataset.tab ?? 'hybrid';
+      tabs.forEach((b) => b.classList.toggle('is-active', b === btn));
+      if (copyEl) copyEl.textContent = tabContent[key] ?? tabContent.hybrid;
+    });
+  }
+
+  const rangeEl = root.querySelector<HTMLInputElement>('#demo-html-range');
+  const valEl = root.querySelector<HTMLElement>('#demo-html-val');
+  const fillEl = root.querySelector<HTMLElement>('#demo-html-fill');
+  rangeEl?.addEventListener('input', (e) => {
+    e.stopPropagation();
+    const pages = Number.parseInt(rangeEl.value, 10) || 24;
+    const vramMb = Math.round(pages * 0.75);
+    const pct = Math.min(100, Math.round((pages / 80) * 100));
+    if (valEl) valEl.textContent = `${pages} 頁 · ${vramMb} MB`;
+    if (fillEl) fillEl.style.width = `${pct}%`;
+  });
+
+  return root;
+}
+
+function createVectorContourSvgMarkup(): string {
+  return `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+      <rect data-bg="true" width="1920" height="1080" fill="#0d1117" />
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <!-- 右側幾何向量徽章（由 SVGGeometryElement.getPointAtLength 沿路徑精準採樣） -->
+        <circle cx="1360" cy="540" r="320" stroke="#58b8a8" stroke-width="4" />
+        <circle cx="1360" cy="540" r="230" stroke="#dfb166" stroke-width="5" />
+        <circle cx="1360" cy="540" r="130" stroke="#f4f2ec" stroke-width="4" />
+        <polygon points="1360,220 1637,380 1637,700 1360,860 1083,700 1083,380" stroke="#dfb166" stroke-width="4" />
+        <polygon points="1360,310 1559,655 1161,655" stroke="#58b8a8" stroke-width="4" />
+        <polygon points="1360,770 1161,425 1559,425" stroke="#f4f2ec" stroke-width="3" />
+        <path d="M 1040 540 C 1180 340, 1540 740, 1680 540" stroke="#dfb166" stroke-width="5" />
+        <path d="M 1040 540 C 1180 740, 1540 340, 1680 540" stroke="#58b8a8" stroke-width="5" />
+        <!-- 左側裝飾向量折線 -->
+        <path d="M 116 250 L 220 250" stroke="#dfb166" stroke-width="6" />
+        <rect x="116" y="640" width="680" height="156" rx="18" stroke="#58b8a8" stroke-width="3" />
+        <path d="M 164 718 L 280 718 L 320 676 L 372 756 L 424 692 L 476 738 L 530 718 L 748 718" stroke="#dfb166" stroke-width="4.5" />
+      </g>
+      <text x="116" y="210" fill="#58b8a8" font-family="ui-monospace, monospace" font-size="24" font-weight="600">SVG VECTOR PATH SAMPLER  ·  getPointAtLength()</text>
+      <text x="116" y="366" fill="#f4f2ec" font-family="PingFang TC, Noto Sans TC, Microsoft JhengHei, sans-serif" font-size="72" font-weight="700">SVG 向量輪廓</text>
+      <text x="116" y="460" fill="#f4f2ec" font-family="PingFang TC, Noto Sans TC, Microsoft JhengHei, sans-serif" font-size="72" font-weight="700">沿路徑精準採樣</text>
+      <text x="116" y="548" fill="#c7c5be" font-family="PingFang TC, Noto Sans TC, Microsoft JhengHei, sans-serif" font-size="30">依各路徑弧長等比例撒出 22,000 個輪廓點雲，</text>
+      <text x="116" y="594" fill="#c7c5be" font-family="PingFang TC, Noto Sans TC, Microsoft JhengHei, sans-serif" font-size="30">直接與下頁 3D 模型共用同一 WebGL 粒子池變形。</text>
+    </svg>
+  `.trim();
+}
+
 /**
- * 動態產生 8 頁 1920x1080 內建全功能範例簡報：
- * 涵蓋深／淺靜態頁、即時程式碼動畫短片（TypeScript + 獨立 HTML）、數據圖表與架構圖。
+ * 動態產生 11 頁 1920x1080 內建全功能範例簡報：
+ * 涵蓋靜態簡報、即時程式碼短片（TypeScript + 獨立 HTML）、互動 DOM、SVG 向量輪廓與 3D 網格表面點雲。
  */
 export function createDemoSlides(): SlideDescriptor[] {
   return [
@@ -546,6 +644,27 @@ export function createDemoSlides(): SlideDescriptor[] {
       kind: 'clip',
       title: '獨立 HTML 程式碼短片 — 神經網路訊號傳遞',
       src: './clips/neural-pulse.html',
+      presetOverride: 'depth-burst',
+    },
+    {
+      id: 'demo-html-interactive',
+      kind: 'html',
+      title: '互動式 HTML 頁 — DomRasterSampler',
+      htmlFactory: createInteractiveHtmlSlide,
+      presetOverride: 'sweep',
+    },
+    {
+      id: 'demo-svg-contour',
+      kind: 'svg',
+      title: 'SVG 向量輪廓點雲 — VectorPathSampler',
+      svgMarkup: createVectorContourSvgMarkup(),
+      presetOverride: 'curl-wind',
+    },
+    {
+      id: 'demo-mesh-3d',
+      kind: 'mesh3d',
+      title: '3D 網格表面點雲 — MeshSurfaceSampler',
+      meshPreset: 'torus-knot',
       presetOverride: 'depth-burst',
     },
     {

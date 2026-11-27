@@ -3,6 +3,7 @@ import {
   QUALITY_CONFIGS,
   type ITransitionRenderer,
   type ParticleSampleData,
+  type PointCloudData,
   type QualityLevel,
   type TransitionOptions,
   type TransitionPresetId,
@@ -62,6 +63,12 @@ export class WebGLParticleRenderer implements ITransitionRenderer {
   private colorCaptureRTs: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
   private activeCaptureSlot: 0 | 1 = 0;
 
+  // 共用粒子池點雲資料貼圖（供 SVG 輪廓與 3D 網格表面點雲與 2D 頁面直接互轉）
+  private fromCloudPosTex: THREE.DataTexture;
+  private fromCloudColorTex: THREE.DataTexture;
+  private toCloudPosTex: THREE.DataTexture;
+  private toCloudColorTex: THREE.DataTexture;
+
   private quality: QualityLevel;
   private gridW: number;
   private gridH: number;
@@ -77,6 +84,8 @@ export class WebGLParticleRenderer implements ITransitionRenderer {
   private currentFromBg = new THREE.Color(0.05, 0.06, 0.08);
   private currentToBg = new THREE.Color(0.05, 0.06, 0.08);
   private useCapturedStart = false;
+  private useFromCloud = false;
+  private useToCloud = false;
   private onCompleteCb: (() => void) | null = null;
   private contextLost = false;
 
@@ -105,9 +114,9 @@ export class WebGLParticleRenderer implements ITransitionRenderer {
 
     const gl = this.renderer.getContext();
     const maxVertexTex = gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) as number;
-    if (!Number.isFinite(maxVertexTex) || maxVertexTex < 4) {
+    if (!Number.isFinite(maxVertexTex) || maxVertexTex < 8) {
       this.renderer.dispose();
-      throw new Error('GPU 不支援頂點著色器貼圖取樣，已改用降級渲染器');
+      throw new Error('GPU 頂點著色器貼圖單元不足，已改用降級渲染器');
     }
 
     this.useHalfFloatCapture = this.probeHalfFloatRenderTargetSupport();
@@ -129,6 +138,11 @@ export class WebGLParticleRenderer implements ITransitionRenderer {
     // 1x1 預設貼圖避免尚未綁定時產生 WebGL 警告
     this.dummyTexture = new THREE.DataTexture(new Uint8Array([14, 16, 20, 255]), 1, 1);
     this.dummyTexture.needsUpdate = true;
+
+    this.fromCloudPosTex = this.createCloudDataTexture(this.gridW, this.gridH);
+    this.fromCloudColorTex = this.createCloudDataTexture(this.gridW, this.gridH);
+    this.toCloudPosTex = this.createCloudDataTexture(this.gridW, this.gridH);
+    this.toCloudColorTex = this.createCloudDataTexture(this.gridW, this.gridH);
 
     // 透視相機精準對齊 16:9 投影片（Z=0 平面完整鋪滿視口）
     this.scene = new THREE.Scene();
@@ -188,6 +202,8 @@ export class WebGLParticleRenderer implements ITransitionRenderer {
         uOrigin: { value: new THREE.Vector2(0.5, 0.5) },
         uUseCapturedStart: { value: 0 },
         uPacked8Bit: { value: packed8BitFlag },
+        uUseFromCloud: { value: 0 },
+        uUseToCloud: { value: 0 },
         uViewportHeight: { value: 720 },
         uGridHeight: { value: this.gridH },
         uCamZ: { value: CAM_Z },
@@ -195,6 +211,10 @@ export class WebGLParticleRenderer implements ITransitionRenderer {
         uToTex: { value: this.dummyTexture },
         uCapturedPosTex: { value: this.posCaptureRTs[0].texture },
         uCapturedColorTex: { value: this.colorCaptureRTs[0].texture },
+        uFromCloudPosTex: { value: this.fromCloudPosTex },
+        uFromCloudColorTex: { value: this.fromCloudColorTex },
+        uToCloudPosTex: { value: this.toCloudPosTex },
+        uToCloudColorTex: { value: this.toCloudColorTex },
         uFromBgColor: { value: new THREE.Color(0.05, 0.06, 0.08) },
         uToBgColor: { value: new THREE.Color(0.05, 0.06, 0.08) },
       },
@@ -218,11 +238,17 @@ export class WebGLParticleRenderer implements ITransitionRenderer {
         uOrigin: { value: new THREE.Vector2(0.5, 0.5) },
         uUseCapturedStart: { value: 0 },
         uPacked8Bit: { value: packed8BitFlag },
+        uUseFromCloud: { value: 0 },
+        uUseToCloud: { value: 0 },
         uCaptureMode: { value: 0 },
         uFromTex: { value: this.dummyTexture },
         uToTex: { value: this.dummyTexture },
         uCapturedPosTex: { value: this.posCaptureRTs[0].texture },
         uCapturedColorTex: { value: this.colorCaptureRTs[0].texture },
+        uFromCloudPosTex: { value: this.fromCloudPosTex },
+        uFromCloudColorTex: { value: this.fromCloudColorTex },
+        uToCloudPosTex: { value: this.toCloudPosTex },
+        uToCloudColorTex: { value: this.toCloudColorTex },
         uFromBgColor: { value: new THREE.Color(0.05, 0.06, 0.08) },
         uToBgColor: { value: new THREE.Color(0.05, 0.06, 0.08) },
       },
@@ -278,18 +304,33 @@ export class WebGLParticleRenderer implements ITransitionRenderer {
     this.particleGeometry = newGeo;
     this.particleMaterial.uniforms.uGridHeight.value = this.gridH;
 
-    // 重建對應尺寸之 Ping-Pong FBO
+    // 重建對應尺寸之 Ping-Pong FBO 與點雲貼圖
     this.disposeCaptureTargets();
+    this.disposeCloudTextures();
     const [pos0, pos1] = this.createPositionRenderTargets(this.gridW, this.gridH);
     const [col0, col1] = this.createColorRenderTargets(this.gridW, this.gridH);
     this.posCaptureRTs = [pos0, pos1];
     this.colorCaptureRTs = [col0, col1];
     this.activeCaptureSlot = 0;
 
+    this.fromCloudPosTex = this.createCloudDataTexture(this.gridW, this.gridH);
+    this.fromCloudColorTex = this.createCloudDataTexture(this.gridW, this.gridH);
+    this.toCloudPosTex = this.createCloudDataTexture(this.gridW, this.gridH);
+    this.toCloudColorTex = this.createCloudDataTexture(this.gridW, this.gridH);
+
     this.particleMaterial.uniforms.uCapturedPosTex.value = this.posCaptureRTs[0].texture;
     this.particleMaterial.uniforms.uCapturedColorTex.value = this.colorCaptureRTs[0].texture;
     this.captureMaterial.uniforms.uCapturedPosTex.value = this.posCaptureRTs[0].texture;
     this.captureMaterial.uniforms.uCapturedColorTex.value = this.colorCaptureRTs[0].texture;
+
+    this.particleMaterial.uniforms.uFromCloudPosTex.value = this.fromCloudPosTex;
+    this.particleMaterial.uniforms.uFromCloudColorTex.value = this.fromCloudColorTex;
+    this.particleMaterial.uniforms.uToCloudPosTex.value = this.toCloudPosTex;
+    this.particleMaterial.uniforms.uToCloudColorTex.value = this.toCloudColorTex;
+    this.captureMaterial.uniforms.uFromCloudPosTex.value = this.fromCloudPosTex;
+    this.captureMaterial.uniforms.uFromCloudColorTex.value = this.fromCloudColorTex;
+    this.captureMaterial.uniforms.uToCloudPosTex.value = this.toCloudPosTex;
+    this.captureMaterial.uniforms.uToCloudColorTex.value = this.toCloudColorTex;
 
     this.warmUp();
   }
@@ -307,6 +348,15 @@ export class WebGLParticleRenderer implements ITransitionRenderer {
 
     this.stopRaf();
     this.useCapturedStart = false;
+    this.useFromCloud = Boolean(from.pointCloud && from.pointCloud.count > 0);
+    this.useToCloud = Boolean(to.pointCloud && to.pointCloud.count > 0);
+    if (this.useFromCloud && from.pointCloud) {
+      this.uploadPointCloudToPair(from.pointCloud, this.fromCloudPosTex, this.fromCloudColorTex);
+    }
+    if (this.useToCloud && to.pointCloud) {
+      this.uploadPointCloudToPair(to.pointCloud, this.toCloudPosTex, this.toCloudColorTex);
+    }
+
     this.currentProgress = 0;
     this.currentTimeSec = 0;
     this.currentPresetIdx = PRESET_INDEX[options.preset];
@@ -378,6 +428,12 @@ export class WebGLParticleRenderer implements ITransitionRenderer {
 
     // 步驟 2：切換起點為剛捕捉之快照，立即飛向新目標頁（略縮短時長讓連按更跟手）
     this.useCapturedStart = true;
+    this.useFromCloud = false;
+    this.useToCloud = Boolean(newTarget.pointCloud && newTarget.pointCloud.count > 0);
+    if (this.useToCloud && newTarget.pointCloud) {
+      this.uploadPointCloudToPair(newTarget.pointCloud, this.toCloudPosTex, this.toCloudColorTex);
+    }
+
     this.currentProgress = 0;
     this.currentPresetIdx = PRESET_INDEX[options.preset];
     this.currentDirection = options.direction;
@@ -407,6 +463,8 @@ export class WebGLParticleRenderer implements ITransitionRenderer {
     this.stopRaf();
     this.active = false;
     this.useCapturedStart = false;
+    this.useFromCloud = false;
+    this.useToCloud = false;
     this.onCompleteCb = null;
     this.canvas.style.display = 'none';
   }
@@ -437,6 +495,7 @@ export class WebGLParticleRenderer implements ITransitionRenderer {
     this.captureQuad.geometry.dispose();
     this.captureMaterial.dispose();
     this.dummyTexture.dispose();
+    this.disposeCloudTextures();
     this.disposeCaptureTargets();
     this.renderer.dispose();
     this.canvas.remove();
@@ -485,6 +544,8 @@ export class WebGLParticleRenderer implements ITransitionRenderer {
 
   private bindTexturesAndUniforms(fromTex: THREE.Texture, toTex: THREE.Texture): void {
     const capFlag = this.useCapturedStart ? 1.0 : 0.0;
+    const fromCloudFlag = this.useFromCloud ? 1.0 : 0.0;
+    const toCloudFlag = this.useToCloud ? 1.0 : 0.0;
 
     const pU = this.particleMaterial.uniforms;
     pU.uProgress.value = 0;
@@ -493,6 +554,8 @@ export class WebGLParticleRenderer implements ITransitionRenderer {
     pU.uDirection.value = this.currentDirection;
     (pU.uOrigin.value as THREE.Vector2).copy(this.currentOrigin);
     pU.uUseCapturedStart.value = capFlag;
+    pU.uUseFromCloud.value = fromCloudFlag;
+    pU.uUseToCloud.value = toCloudFlag;
     pU.uFromTex.value = fromTex;
     pU.uToTex.value = toTex;
     (pU.uFromBgColor.value as THREE.Color).copy(this.currentFromBg);
@@ -519,12 +582,81 @@ export class WebGLParticleRenderer implements ITransitionRenderer {
     cU.uDirection.value = pU.uDirection.value;
     (cU.uOrigin.value as THREE.Vector2).copy(pU.uOrigin.value as THREE.Vector2);
     cU.uUseCapturedStart.value = pU.uUseCapturedStart.value;
+    cU.uUseFromCloud.value = pU.uUseFromCloud.value;
+    cU.uUseToCloud.value = pU.uUseToCloud.value;
     cU.uFromTex.value = pU.uFromTex.value;
     cU.uToTex.value = pU.uToTex.value;
     cU.uCapturedPosTex.value = pU.uCapturedPosTex.value;
     cU.uCapturedColorTex.value = pU.uCapturedColorTex.value;
     (cU.uFromBgColor.value as THREE.Color).copy(pU.uFromBgColor.value as THREE.Color);
     (cU.uToBgColor.value as THREE.Color).copy(pU.uToBgColor.value as THREE.Color);
+  }
+
+  private createCloudDataTexture(w: number, h: number): THREE.DataTexture {
+    const tex = new THREE.DataTexture(new Uint8Array(w * h * 4), w, h, THREE.RGBAFormat);
+    tex.minFilter = THREE.NearestFilter;
+    tex.magFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  /**
+   * 將任意數量的 SVG 輪廓／3D 表面點雲，透過循環取模配對對齊至共用粒子池尺寸（避免殘點與空洞）。
+   * 座標編碼與 trajectory.glsl.ts 內 POS_MIN/POS_MAX 完全一致。
+   */
+  private uploadPointCloudToPair(
+    cloud: PointCloudData,
+    posTex: THREE.DataTexture,
+    colorTex: THREE.DataTexture,
+  ): void {
+    const total = this.gridW * this.gridH;
+    const posBuf = posTex.image.data as Uint8Array;
+    const colBuf = colorTex.image.data as Uint8Array;
+    const srcCount = cloud.count;
+    const srcPos = cloud.positions;
+    const srcCol = cloud.colors;
+
+    const minX = -4.5;
+    const invSpanX = 1 / 9.0;
+    const minY = -3.2;
+    const invSpanY = 1 / 6.4;
+    const minZ = -4.2;
+    const invSpanZ = 1 / 8.4;
+
+    for (let i = 0; i < total; i++) {
+      const srcIdx = i % srcCount;
+      const p3 = srcIdx * 3;
+      const dst4 = i * 4;
+
+      // 重複配對分裂時給予極細微偏移（0.004），讓輪廓與曲面更飽滿均勻
+      const dupPass = Math.floor(i / srcCount);
+      const jitter = dupPass === 0 ? 0 : (((i * 2654435761) & 255) / 255 - 0.5) * 0.006;
+
+      const nx = Math.max(0, Math.min(1, (srcPos[p3] + jitter - minX) * invSpanX));
+      const ny = Math.max(0, Math.min(1, (srcPos[p3 + 1] - jitter - minY) * invSpanY));
+      const nz = Math.max(0, Math.min(1, (srcPos[p3 + 2] - minZ) * invSpanZ));
+
+      posBuf[dst4] = Math.round(nx * 255);
+      posBuf[dst4 + 1] = Math.round(ny * 255);
+      posBuf[dst4 + 2] = Math.round(nz * 255);
+      posBuf[dst4 + 3] = 85; // normScale = 1.0 / 3.0
+
+      colBuf[dst4] = Math.round(Math.max(0, Math.min(1, srcCol[p3])) * 255);
+      colBuf[dst4 + 1] = Math.round(Math.max(0, Math.min(1, srcCol[p3 + 1])) * 255);
+      colBuf[dst4 + 2] = Math.round(Math.max(0, Math.min(1, srcCol[p3 + 2])) * 255);
+      colBuf[dst4 + 3] = 255;
+    }
+
+    posTex.needsUpdate = true;
+    colorTex.needsUpdate = true;
+  }
+
+  private disposeCloudTextures(): void {
+    this.fromCloudPosTex.dispose();
+    this.fromCloudColorTex.dispose();
+    this.toCloudPosTex.dispose();
+    this.toCloudColorTex.dispose();
   }
 
   private buildParticleGeometry(gridW: number, gridH: number): THREE.BufferGeometry {

@@ -19,6 +19,9 @@ import { DropzoneOverlay } from '../ui/DropzoneOverlay';
 import { ParticleTransitionManager } from '../engine/ParticleTransitionManager';
 import { PdfSlideSampler } from '../engine/samplers/PdfSlideSampler';
 import { CodeClipSampler } from '../engine/samplers/CodeClipSampler';
+import { DomRasterSampler } from '../engine/samplers/DomRasterSampler';
+import { VectorPathSampler } from '../engine/samplers/VectorPathSampler';
+import { MeshSurfaceSamplerAdapter } from '../engine/samplers/MeshSurfaceSamplerAdapter';
 
 interface AppDomRefs {
   appShellEl: HTMLElement;
@@ -32,7 +35,7 @@ interface AppDomRefs {
 
 /**
  * 簡報播放器主協調器：
- * 管理簡報狀態機、16:9 舞台、多場次與離線 PDF／程式碼短片預載、輸入控制、粒子轉場調度與緊急降級切換。
+ * 管理簡報狀態機、16:9 舞台、多場次與離線 PDF／程式碼短片／HTML／SVG／3D 預載、輸入控制、粒子轉場調度與緊急降級切換。
  */
 export class PresentationApp {
   private readonly dom: AppDomRefs;
@@ -120,6 +123,9 @@ export class PresentationApp {
     );
     this.transitionManager.registerSampler(this.pdfSampler);
     this.transitionManager.registerSampler(this.codeClipSampler);
+    this.transitionManager.registerSampler(new DomRasterSampler());
+    this.transitionManager.registerSampler(new VectorPathSampler());
+    this.transitionManager.registerSampler(new MeshSurfaceSamplerAdapter());
     this.state.engineMode = this.transitionManager.getMode();
 
     this.input = new InputController(dom.appShellEl, dom.stageEl, {
@@ -163,13 +169,12 @@ export class PresentationApp {
     this.state.status = 'loading';
     try {
       const deck = await this.deckManager.loadInitialDeck();
-      const showProgress = deck.sourceKind !== 'demo';
-      await this.loadResolvedDeck(deck, showProgress, true);
+      await this.loadResolvedDeck(deck, true, true);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '載入簡報清單失敗';
       this.hud.showToast(`${msg}，已改載入內建示範簡報`, 'warn');
       const fallbackDeck = await this.deckManager.loadDemoDeck();
-      await this.loadResolvedDeck(fallbackDeck, false, true);
+      await this.loadResolvedDeck(fallbackDeck, true, true);
     }
   }
 

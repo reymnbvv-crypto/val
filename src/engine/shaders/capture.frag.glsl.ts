@@ -26,12 +26,18 @@ uniform float uDirection;
 uniform vec2 uOrigin;
 uniform float uUseCapturedStart;
 uniform float uPacked8Bit;
+uniform float uUseFromCloud;
+uniform float uUseToCloud;
 uniform float uCaptureMode;
 
 uniform sampler2D uFromTex;
 uniform sampler2D uToTex;
 uniform sampler2D uCapturedPosTex;
 uniform sampler2D uCapturedColorTex;
+uniform sampler2D uFromCloudPosTex;
+uniform sampler2D uFromCloudColorTex;
+uniform sampler2D uToCloudPosTex;
+uniform sampler2D uToCloudColorTex;
 uniform vec3 uFromBgColor;
 uniform vec3 uToBgColor;
 
@@ -50,10 +56,16 @@ void main() {
     uOrigin,
     uUseCapturedStart,
     uPacked8Bit,
+    uUseFromCloud,
+    uUseToCloud,
     uFromTex,
     uToTex,
     uCapturedPosTex,
     uCapturedColorTex,
+    uFromCloudPosTex,
+    uFromCloudColorTex,
+    uToCloudPosTex,
+    uToCloudColorTex,
     uFromBgColor,
     uToBgColor
   );
