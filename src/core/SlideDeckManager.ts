@@ -12,6 +12,10 @@ export interface ManifestSlideEntry {
   src?: string;
   clipId?: string;
   clipOptions?: Record<string, unknown>;
+  autoplay?: boolean;
+  loop?: boolean;
+  muted?: boolean;
+  posterTimeSec?: number;
   svgMarkup?: string;
   meshPreset?: 'torus-knot' | 'icosahedron' | 'orbital-rings';
   title?: string;
@@ -29,6 +33,8 @@ export interface DeckInsertionEntry extends ManifestSlideEntry {
 export interface DeckManifest {
   title?: string;
   defaultPreset?: TransitionPresetId;
+  /** 全場影片預設是否進頁自動播放（預設 true；各別影片仍可用 autoplay 單獨覆寫） */
+  defaultVideoAutoplay?: boolean;
   pdf?: string;
   pageOverrides?: Record<string, PdfPageOverride>;
   insertions?: DeckInsertionEntry[];
@@ -50,6 +56,7 @@ interface DeckCatalogFile {
 const IMAGE_EXTENSIONS = /\.(png|jpe?g|webp|bmp|gif)$/i;
 const PDF_EXTENSION = /\.pdf$/i;
 const HTML_EXTENSION = /\.html?$/i;
+const VIDEO_EXTENSION = /\.(mp4|webm|m4v|ogv)$/i;
 
 /**
  * 簡報來源管理器（SlideDeckManager）：
@@ -179,12 +186,16 @@ export class SlideDeckManager {
       .filter((f) => f.type === 'text/html' || HTML_EXTENSION.test(f.name))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
 
+    const videoFiles = files
+      .filter((f) => f.type.startsWith('video/') || VIDEO_EXTENSION.test(f.name))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+
     const imageFiles = files
       .filter((f) => f.type.startsWith('image/') || IMAGE_EXTENSIONS.test(f.name))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
 
-    if (imageFiles.length === 0 && htmlClips.length === 0) {
-      throw new Error('僅支援 .pdf、PNG / JPG / WebP 圖片或獨立 .html 程式碼短片');
+    if (imageFiles.length === 0 && htmlClips.length === 0 && videoFiles.length === 0) {
+      throw new Error('僅支援 .pdf、PNG / JPG / WebP 圖片、MP4 / WebM 影片或獨立 .html 程式碼短片');
     }
 
     await this.releasePreviousResources();
@@ -198,6 +209,22 @@ export class SlideDeckManager {
         kind: 'image',
         title: file.name,
         src: objectUrl,
+      });
+    }
+
+    for (const [idx, file] of videoFiles.entries()) {
+      const objectUrl = URL.createObjectURL(file);
+      this.activeObjectUrls.push(objectUrl);
+      slides.push({
+        id: `local-video-${idx + 1}`,
+        kind: 'video',
+        title: file.name,
+        src: objectUrl,
+        videoOptions: {
+          autoplay: true,
+          loop: false,
+          muted: false,
+        },
       });
     }
 
@@ -244,6 +271,7 @@ export class SlideDeckManager {
     deckId: string,
   ): Promise<ResolvedDeck | null> {
     const title = manifest.title?.trim() || '我的簡報';
+    const defaultVideoAutoplay = manifest.defaultVideoAutoplay ?? true;
 
     if (manifest.pdf && manifest.pdf.trim().length > 0) {
       const pdfUrl = this.resolveAssetPath(manifest.pdf.trim(), baseDir);
@@ -254,7 +282,12 @@ export class SlideDeckManager {
         manifest.pageOverrides,
       );
       this.activePdfDocKey = loaded.docKey;
-      const mergedSlides = this.applyInsertions(loaded.slides, manifest.insertions, baseDir);
+      const mergedSlides = this.applyInsertions(
+        loaded.slides,
+        manifest.insertions,
+        baseDir,
+        defaultVideoAutoplay,
+      );
       return {
         deckId,
         title,
@@ -267,7 +300,13 @@ export class SlideDeckManager {
     if (Array.isArray(manifest.slides) && manifest.slides.length > 0) {
       await this.releasePreviousResources();
       const slides: SlideDescriptor[] = manifest.slides.map((entry, idx) =>
-        this.entryToDescriptor(entry, `manifest-slide-${idx + 1}`, baseDir, idx + 1),
+        this.entryToDescriptor(
+          entry,
+          `manifest-slide-${idx + 1}`,
+          baseDir,
+          idx + 1,
+          defaultVideoAutoplay,
+        ),
       );
       return {
         deckId,
@@ -288,6 +327,7 @@ export class SlideDeckManager {
     pdfSlides: SlideDescriptor[],
     insertions: DeckInsertionEntry[] | undefined,
     baseDir: string,
+    defaultVideoAutoplay: boolean,
   ): SlideDescriptor[] {
     if (!Array.isArray(insertions) || insertions.length === 0) {
       return pdfSlides;
@@ -316,7 +356,13 @@ export class SlideDeckManager {
       for (const item of bucket) {
         insCounter += 1;
         result.push(
-          this.entryToDescriptor(item, `insert-${pageNum}-${insCounter}`, baseDir, result.length + 1),
+          this.entryToDescriptor(
+            item,
+            `insert-${pageNum}-${insCounter}`,
+            baseDir,
+            result.length + 1,
+            defaultVideoAutoplay,
+          ),
         );
       }
     };
@@ -328,7 +374,13 @@ export class SlideDeckManager {
       if (replacement) {
         insCounter += 1;
         result.push(
-          this.entryToDescriptor(replacement, `replace-${pageNum}-${insCounter}`, baseDir, pageNum),
+          this.entryToDescriptor(
+            replacement,
+            `replace-${pageNum}-${insCounter}`,
+            baseDir,
+            pageNum,
+            defaultVideoAutoplay,
+          ),
         );
       } else {
         result.push(slide);
@@ -347,6 +399,7 @@ export class SlideDeckManager {
               `insert-tail-${pageNum}-${insCounter}`,
               baseDir,
               result.length + 1,
+              defaultVideoAutoplay,
             ),
           );
         }
@@ -361,8 +414,15 @@ export class SlideDeckManager {
     id: string,
     baseDir: string,
     order: number,
+    defaultVideoAutoplay: boolean,
   ): SlideDescriptor {
-    const kind: SlideKind = entry.kind ?? (entry.clipId ? 'clip' : 'image');
+    const inferredKind: SlideKind = entry.clipId
+      ? 'clip'
+      : entry.src && VIDEO_EXTENSION.test(entry.src)
+        ? 'video'
+        : 'image';
+    const kind: SlideKind = entry.kind ?? inferredKind;
+
     return {
       id,
       kind,
@@ -370,6 +430,15 @@ export class SlideDeckManager {
       src: entry.src ? this.resolveAssetPath(entry.src, baseDir) : undefined,
       clipId: entry.clipId,
       clipOptions: entry.clipOptions,
+      videoOptions:
+        kind === 'video'
+          ? {
+              autoplay: entry.autoplay ?? defaultVideoAutoplay,
+              loop: entry.loop ?? false,
+              muted: entry.muted ?? false,
+              posterTimeSec: entry.posterTimeSec,
+            }
+          : undefined,
       svgMarkup: entry.svgMarkup,
       meshPreset: entry.meshPreset,
       presetOverride: entry.preset,

@@ -20,11 +20,25 @@ export interface PointCloudData {
   count: number;
 }
 
+export interface VideoSlideOptions {
+  /** 進入投影片時是否自動播放（預設 true，可於 manifest 單支或全場自訂） */
+  autoplay?: boolean;
+  /** 是否循環播放（預設 false，播完停在最後一幀） */
+  loop?: boolean;
+  /** 是否預設靜音（預設 false；若瀏覽器阻擋有聲自動播放則自動降級靜音並提示按 U 開聲） */
+  muted?: boolean;
+  /** 進場粒子預載擷取的畫面秒數（預設 0.15s，避開 0.0s 黑幀） */
+  posterTimeSec?: number;
+}
+
 export interface LiveSlideController {
   mount(containerEl: HTMLElement): void;
   unmount(): void;
   togglePause?(): boolean;
   restart?(): void;
+  toggleMute?(): boolean;
+  pauseForCurtain?(): void;
+  resumeFromCurtain?(): void;
   captureLiveFrame(): Promise<void> | void;
 }
 
@@ -45,6 +59,7 @@ export interface SlideDescriptor {
   pdfPageIndex?: number;
   clipId?: string;
   clipOptions?: Record<string, unknown>;
+  videoOptions?: VideoSlideOptions;
   svgMarkup?: string;
   meshPreset?: 'torus-knot' | 'icosahedron' | 'orbital-rings';
   htmlElement?: HTMLElement;

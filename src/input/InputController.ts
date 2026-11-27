@@ -16,6 +16,7 @@ export interface InputActions {
   openImport?(): void;
   toggleClipPause?(): void;
   restartClip?(): void;
+  toggleClipMute?(): void;
   onJumpBufferChange(buffer: string): void;
   getTotalSlides(): number;
   isCurtainActive(): boolean;
@@ -187,7 +188,7 @@ export class InputController {
       return;
     }
 
-    // 程式碼短片控制：P 暫停續播、R 重頭播放
+    // 短片與影片控制：P 暫停續播、R 重頭播放、U 靜音開聲
     if (e.code === 'KeyP' && !this.actions.isCurtainActive()) {
       e.preventDefault();
       this.actions.toggleClipPause?.();
@@ -197,6 +198,12 @@ export class InputController {
     if (e.code === 'KeyR' && !this.actions.isCurtainActive()) {
       e.preventDefault();
       this.actions.restartClip?.();
+      return;
+    }
+
+    if (e.code === 'KeyU' && !this.actions.isCurtainActive()) {
+      e.preventDefault();
+      this.actions.toggleClipMute?.();
       return;
     }
 
@@ -279,7 +286,9 @@ export class InputController {
     if (this.actions.isCurtainActive() || this.actions.isModalOpen()) return;
 
     const target = e.target as HTMLElement | null;
-    if (target?.closest('button, a, input, select, textarea, video, [data-interactive="true"]')) {
+    if (
+      target?.closest('button, a, input, select, textarea, video[controls], [data-interactive="true"]')
+    ) {
       return;
     }
 

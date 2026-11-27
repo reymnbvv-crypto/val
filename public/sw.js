@@ -49,7 +49,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((networkRes) => {
-          if (networkRes && networkRes.ok) {
+          if (networkRes && networkRes.status === 200) {
             const copy = networkRes.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
           }
@@ -68,12 +68,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 靜態資源（JS/CSS/PDF Worker/PDF 簡報/圖片）：快取優先並於背景自動更新
+  // 靜態資源（JS/CSS/PDF Worker/PDF 簡報/圖片/影片）：快取優先，略過 206 分段串流回應避免 Cache API 報錯
   event.respondWith(
     caches.match(req).then((cached) => {
       const networkFetch = fetch(req)
         .then((networkRes) => {
-          if (networkRes && networkRes.ok) {
+          if (networkRes && networkRes.status === 200) {
             const copy = networkRes.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
           }

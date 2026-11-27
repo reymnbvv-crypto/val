@@ -19,6 +19,7 @@ import { DropzoneOverlay } from '../ui/DropzoneOverlay';
 import { ParticleTransitionManager } from '../engine/ParticleTransitionManager';
 import { PdfSlideSampler } from '../engine/samplers/PdfSlideSampler';
 import { CodeClipSampler } from '../engine/samplers/CodeClipSampler';
+import { VideoFrameSampler } from '../engine/samplers/VideoFrameSampler';
 import { DomRasterSampler } from '../engine/samplers/DomRasterSampler';
 import { VectorPathSampler } from '../engine/samplers/VectorPathSampler';
 import { MeshSurfaceSamplerAdapter } from '../engine/samplers/MeshSurfaceSamplerAdapter';
@@ -123,6 +124,16 @@ export class PresentationApp {
     );
     this.transitionManager.registerSampler(this.pdfSampler);
     this.transitionManager.registerSampler(this.codeClipSampler);
+    this.transitionManager.registerSampler(
+      new VideoFrameSampler({
+        onAutoplayMutedFallback: () => {
+          this.hud.showToast('瀏覽器限制自動出聲，已靜音播放（按 U 開啟聲音）', 'warn');
+        },
+        onVideoPausedReady: () => {
+          this.hud.showToast('影片已就緒，按 P 開始播放');
+        },
+      }),
+    );
     this.transitionManager.registerSampler(new DomRasterSampler());
     this.transitionManager.registerSampler(new VectorPathSampler());
     this.transitionManager.registerSampler(new MeshSurfaceSamplerAdapter());
@@ -149,6 +160,7 @@ export class PresentationApp {
       openImport: () => this.dropzone.openModal(),
       toggleClipPause: () => this.toggleActiveClipPause(),
       restartClip: () => this.restartActiveClip(),
+      toggleClipMute: () => this.toggleActiveClipMute(),
       onJumpBufferChange: (buffer) => {
         this.state.jumpBuffer = buffer;
         this.syncHud();
@@ -385,18 +397,30 @@ export class PresentationApp {
   public toggleActiveClipPause(): void {
     if (!this.activeLiveController?.togglePause) return;
     const paused = this.activeLiveController.togglePause();
-    this.hud.showToast(paused ? '已暫停短片（按 P 繼續）' : '已繼續播放短片');
+    this.hud.showToast(paused ? '已暫停播放（按 P 繼續）' : '已繼續播放');
   }
 
   public restartActiveClip(): void {
     if (!this.activeLiveController?.restart) return;
     this.activeLiveController.restart();
-    this.hud.showToast('已重頭播放短片');
+    this.hud.showToast('已重頭播放');
+  }
+
+  public toggleActiveClipMute(): void {
+    if (!this.activeLiveController?.toggleMute) return;
+    const muted = this.activeLiveController.toggleMute();
+    this.hud.showToast(muted ? '影片已靜音（按 U 開啟聲音）' : '已開啟影片聲音');
   }
 
   public toggleCurtain(mode: 'black' | 'white'): void {
+    const prev = this.curtain.getMode();
     const next = this.curtain.toggle(mode);
     this.state.curtain = next;
+    if (prev === 'none' && next !== 'none') {
+      this.activeLiveController?.pauseForCurtain?.();
+    } else if (prev !== 'none' && next === 'none') {
+      this.activeLiveController?.resumeFromCurtain?.();
+    }
     this.syncHud();
   }
 
@@ -410,6 +434,7 @@ export class PresentationApp {
     }
     if (this.curtain.clear()) {
       this.state.curtain = 'none';
+      this.activeLiveController?.resumeFromCurtain?.();
       this.syncHud();
       return true;
     }

@@ -63,3 +63,7 @@
 - **技術棧與執行方式**：Vite + TypeScript + Three.js（自訂 GLSL Shader）+ 本機打包 `pdfjs-dist` + `modern-screenshot` + PWA Service Worker；零 CDN 依賴，支援 `npm run dev` / `npm run build` / `npm run preview`，並由 `.github/workflows/deploy.yml` 自動部署至 GitHub Pages。
 - **介面與語言規範**：預設使用繁體中文（台灣用語）撰寫介面文字、文件與註解。
 - **專案特定限制**：所有相依套件與 Worker 必須維持本機離線打包（禁止引入外部 CDN）；維持無線簡報筆操作與 `F5` 全螢幕防誤重整等上台防護機制不可移除。
+- **`upload/` 收件匣與簡報整合規範**：
+  - 根目錄一級資料夾 `upload/` 為使用者透過 GitHub 上傳原始簡報（`.pdf`、圖片、`.mp4` / `.webm`）的暫存收件匣（不會被 Vite 打包進 `dist/`）。
+  - 當使用者指示整理 `upload/` 檔案時，AI 應先 `git pull` 同步最新檔案，將素材搬移至指定的 `public/decks/<場次>/` 或 `public/slides/`，更新對應的 `manifest.json` 與 `public/decks/decks.json`，並清除 `upload/` 內已處理的檔案（**保留 `upload/README.md`** 以維持資料夾在 GitHub 介面可見）。
+  - 影片（`kind: "video"`）預設進頁自動播放（`autoplay: true`）；若使用者建置簡報時指定關閉或單支調整，請於 `manifest.json` 設定 `defaultVideoAutoplay` 或該筆 `insertions`/`slides` 的 `autoplay` 欄位。

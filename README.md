@@ -16,9 +16,10 @@
    * `pixel-grid` 高密度像素格點重組
 2. **三段細緻度檔位（`Q` 切換）**：`中`（32,400 顆）／`高`（72,720 顆，預設）／`超高`（129,600 顆）。
 3. **雙層前景顯著度合成**：自動估測每頁邊緣主背景色，轉場中背景平順過渡、前景文字與圖表粒子鮮明重組，靜止時 100% 銳利且 0% GPU 待機負載。
-4. **擷取與渲染完全解耦（6 種取樣器共用粒子池）**：
+4. **擷取與渲染完全解耦（7 種取樣器共用粒子池）**：
    * `ImageTextureSampler`：PNG / WebP / JPG 圖片序列
    * `PdfSlideSampler`：本機離線 `pdfjs-dist` 直接載入 PDF
+   * `VideoFrameSampler`：`.mp4` / `.webm` 影片（預設進頁自動播放、可於清單編輯 `autoplay`／`defaultVideoAutoplay`，開黑白幕自動暫停、退場瞬間擷取播放影格粒子化）
    * `CodeClipSampler`：TypeScript `IMotionClip` 與免重編獨立 HTML 短片（離開瞬間即時擷取當前畫面粒子化）
    * `DomRasterSampler`：本機 `modern-screenshot` 互動式 HTML 頁（操作按鈕／滑桿後即時快照粒子化）
    * `VectorPathSampler`：`SVGGeometryElement.getPointAtLength()` 沿路徑比例採樣點雲
@@ -37,20 +38,26 @@
 
 ### 方法 1：10 秒拖曳測試（檔案完全留在本機瀏覽器，不上傳）
 1. 從 **PowerPoint / Canva / Google Slides** 匯出 **標準 PDF**（或 16:9 PNG/WebP 圖片）。
-2. 開啟播放器後，直接把 `.pdf`（或多張圖片／獨立 `.html` 短片）拖進瀏覽器視窗，或按 `O` 選取檔案。
+2. 開啟播放器後，直接把 `.pdf`（或多張圖片／`.mp4` 影片／獨立 `.html` 短片）拖進瀏覽器視窗，或按 `O` 選取檔案。
 
-### 方法 2：直接放進 GitHub 庫（多場次管理 ＋ 穿插 LLM 程式碼短片）
-1. 單場簡報可直接放入 `public/slides/` 並編輯 `public/slides/manifest.json`（詳見 [public/slides/README.md](./public/slides/README.md)）。
-2. 多場簡報可在 `public/decks/<場次名稱>/` 建立資料夾與 `manifest.json`，並於 `public/decks/decks.json` 註冊，之後即可用網址 `?deck=<場次名稱>` 或按 `O` 選單切換。
-3. **免拆圖穿插 LLM 程式碼短片**：在 `manifest.json` 使用 `insertions`（`afterPage` 或 `replacePage`）即可在整份 PDF 任意位置穿插動態短片：
+### 方法 2：透過 `upload/` 收件匣上傳，請 AI 自動歸檔與穿插特效（最省事）
+1. 在 GitHub 網頁點進根目錄 [upload/](./upload/README.md) 資料夾上傳 `.pdf` 與 `.mp4` 檔案（此資料夾不會被打包進 `dist/`）。
+2. 告訴 AI 要建立在哪個場次、哪幾頁要穿插影片／程式碼短片／3D 模型，以及影片是否預設自動播放（預設開，可指定關閉）。
+3. AI 會自動搬移至 `public/decks/<場次>/` 或 `public/slides/`、設定 `manifest.json` 與 `public/decks/decks.json`、清理 `upload/` 並自動部署上線。
+
+### 方法 3：手動編輯 `manifest.json`（單一 PDF ＋ 穿插短片／影片／3D）
+1. 單場簡報可直接放入 `public/slides/` 並編輯 `public/slides/manifest.json`（詳見 [public/slides/README.md](./public/slides/README.md)）；多場簡報放在 `public/decks/<場次>/` 並於 `public/decks/decks.json` 註冊，透過 `?deck=<場次>` 開啟。
+2. 在 `manifest.json` 使用 `insertions`（`afterPage` 穿插或 `replacePage` 取代）與 `defaultVideoAutoplay`：
    ```json
    {
      "title": "年度技術發表",
      "defaultPreset": "sweep",
+     "defaultVideoAutoplay": true,
      "pdf": "talk.pdf",
      "insertions": [
        { "afterPage": 3, "kind": "clip", "src": "./clips/neural-pulse.html", "preset": "curl-wind" },
-       { "replacePage": 6, "kind": "mesh3d", "meshPreset": "torus-knot", "preset": "depth-burst" }
+       { "afterPage": 5, "kind": "video", "src": "demo.mp4", "autoplay": false, "loop": false, "preset": "depth-burst" },
+       { "replacePage": 7, "kind": "mesh3d", "meshPreset": "torus-knot", "preset": "depth-burst" }
      ]
    }
    ```
@@ -66,11 +73,11 @@
 | `Space` / `→` / `↓` / `PageDown` / `Enter` / 點擊舞台 / 滾輪下 | 下一頁（轉場中連按直接從空中轉向） |
 | `←` / `↑` / `PageUp` / `Backspace` / 滾輪上 | 上一頁 |
 | `F5` / `F` | 進入／切換全螢幕（已攔截 `F5` 防止重整） |
-| `B` 或 `.` / `W` 或 `,` | 黑幕遮罩 / 白幕遮罩 |
+| `B` 或 `.` / `W` 或 `,` | 黑幕遮罩 / 白幕遮罩（自動暫停影片防漏音） |
 | `0`–`9` + `Enter` | 數字快速跳頁（同步網址 `#頁碼`） |
 | `[` / `]` 或 `M` | 切換 4 種粒子轉場風格 |
 | `Q` | 切換粒子細緻度（中／高／超高） |
-| `P` / `R` | 程式碼短片與 3D 頁面：暫停續播 / 重頭播放 |
+| `P` / `R` / `U` | 短片與影片：暫停續播 / 重頭播放 / 靜音開聲切換 |
 | `T` | 緊急降級開關（WebGL 粒子 ↔ 輕量淡入淡出） |
 | `H`（或滑鼠移至底部邊緣） | 顯示／隱藏底部控制列 |
 | `O` | 切換庫內多場次簡報／匯入本機檔案 |

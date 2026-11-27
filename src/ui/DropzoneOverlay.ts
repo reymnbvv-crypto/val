@@ -38,14 +38,15 @@ export class DropzoneOverlay {
     this.dragCurtainEl.innerHTML = `
       <div class="drop-drag-card">
         <div class="drop-drag-title">放開檔案立即載入簡報</div>
-        <div class="drop-drag-sub">支援 PDF、多張 16:9 PNG / WebP / JPG，或獨立 .html 程式碼動畫短片</div>
+        <div class="drop-drag-sub">支援 PDF、PNG / WebP / JPG 圖片、MP4 / WebM 影片，或獨立 .html 程式碼動畫短片</div>
       </div>
     `;
 
     // 2. 匯入與多場次選擇彈窗（點擊控制列「簡報 / 匯入」或按 O 開啟）
     this.fileInputEl = document.createElement('input');
     this.fileInputEl.type = 'file';
-    this.fileInputEl.accept = '.pdf,application/pdf,image/png,image/jpeg,image/webp,.html,.htm,text/html';
+    this.fileInputEl.accept =
+      '.pdf,application/pdf,image/png,image/jpeg,image/webp,.mp4,.webm,video/mp4,video/webm,.html,.htm,text/html';
     this.fileInputEl.multiple = true;
     this.fileInputEl.style.display = 'none';
     this.fileInputEl.addEventListener('change', this.handleFileInputChange);
@@ -201,7 +202,7 @@ export class DropzoneOverlay {
     dropArea.id = 'import-drop-area';
     dropArea.innerHTML = `
       <div class="import-drop-headline">拖曳檔案到此處，或點擊選取檔案</div>
-      <div class="import-drop-meta">支援單一 <strong>.pdf</strong>、多張 <strong>PNG / WebP / JPG</strong>，或 LLM 生成之獨立 <strong>.html</strong> 程式碼短片</div>
+      <div class="import-drop-meta">支援單一 <strong>.pdf</strong>、多張 <strong>PNG / WebP / JPG</strong>、<strong>MP4 / WebM</strong> 影片，或獨立 <strong>.html</strong> 程式碼短片</div>
     `;
     dropArea.addEventListener('click', () => this.fileInputEl.click());
 
@@ -211,7 +212,7 @@ export class DropzoneOverlay {
       <div class="import-guide-title">常見簡報軟體匯出與 GitHub 庫整合</div>
       <ul>
         <li><strong>PowerPoint / Canva / Google Slides</strong>：匯出為標準 <code>.pdf</code> 或 1920×1080 PNG</li>
-        <li><strong>LLM 程式碼短片</strong>：放進 <code>public/clips/</code>，在 <code>manifest.json</code> 用 <code>insertions</code> 穿插進 PDF 任意頁</li>
+        <li><strong>AI 整理收件匣</strong>：將 PDF / MP4 上傳至根目錄 <code>upload/</code>，再請 AI 搬移並穿插短片、影片與 3D 頁</li>
       </ul>
       <div class="import-guide-note">正式多場次簡報可放進 <code>public/decks/&lt;場次&gt;/</code> 並於 <code>decks.json</code> 註冊。</div>
     `;
@@ -223,7 +224,7 @@ export class DropzoneOverlay {
     pickBtn.type = 'button';
     pickBtn.id = 'btn-pick-files';
     pickBtn.className = 'hud-btn is-active';
-    pickBtn.textContent = '選取 PDF / 圖片 / HTML 短片';
+    pickBtn.textContent = '選取 PDF / 圖片 / 影片 / HTML';
     pickBtn.addEventListener('click', () => this.fileInputEl.click());
 
     const demoBtn = document.createElement('button');

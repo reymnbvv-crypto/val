@@ -4,32 +4,29 @@
 
 ## 1. 目前檔案架構
 
-- `README.md` / `AGENTS.md` / `PROGRESS.md`：專案使用手冊、開發規範與跨對話交接進度。
+- `README.md` / `AGENTS.md` / `PROGRESS.md`：專案使用手冊、開發與 `upload/` 協作規範、跨對話交接進度。
+- `upload/README.md`：一級上傳收件匣資料夾（不打包進 `dist/`），供使用者上傳 PDF／影片後由 AI 整理搬移。
 - `.github/workflows/deploy.yml`：GitHub Actions 自動建置離線 `dist/` 並部署至 GitHub Pages。
 - `docs/CLIP_PROMPT_GUIDE.md`：LLM 生成獨立 16:9 HTML 程式碼短片標準提示詞範本。
-- `public/`：`sw.js`（PWA 斷網快取）、`manifest.webmanifest`、`decks/decks.json`（多場次目錄）、`slides/`（主清單與轉換教學）、`clips/neural-pulse.html`（獨立 HTML 短片範本）。
-- `src/clips/`：`MotionClip.ts`（`IMotionClip` 契約與註冊表）、`builtins/DataWaveClip.ts`（內建即時數據流短片）。
-- `src/core/`：`PresentationApp.ts`、`SlideDeckManager.ts`（多場次 `?deck=` ＋ PDF 穿插 `insertions`/`replacePage`）、`StageViewport.ts`（16:9 居中＋4K 降載上限）、`DemoDeckGenerator.ts`（11 頁全元素示範簡報）。
-- `src/input/InputController.ts`：無線簡報筆／鍵盤全映射、F5 全螢幕防誤重整、滾輪防連跳、數字跳頁、Hash 同步、`KeyO` 切換匯入與 `KeyP`/`KeyR` 短片控制。
-- `src/engine/`：`ParticleTransitionManager.ts`、6 種取樣器（`ImageTextureSampler`、`PdfSlideSampler`、`CodeClipSampler`、`DomRasterSampler`、`VectorPathSampler`、`MeshSurfaceSamplerAdapter`）、`WebGLParticleRenderer`（四大 GLSL 風格、三段細緻度、Shader 預熱、Ping-Pong FBO 連按中斷、點雲共用粒子池）、`CssFadeFallbackRenderer` 與 GLSL 著色器群。
-- `src/ui/`：`ScreenCurtain.ts`、`PresentationHud.ts`、`DropzoneOverlay.ts`（多場次切換、拖曳匯入、GPU 預載進度條）。
+- `public/`：`sw.js`（PWA 斷網快取，已相容影片 206 分段請求）、`manifest.webmanifest`、`decks/decks.json`（多場次目錄）、`slides/`（主清單與轉換教學）、`clips/neural-pulse.html`。
+- `src/clips/`：`MotionClip.ts`、`builtins/DataWaveClip.ts`。
+- `src/core/`：`PresentationApp.ts`、`SlideDeckManager.ts`（多場次 `?deck=`、PDF 穿插與 `defaultVideoAutoplay`）、`StageViewport.ts`、`DemoDeckGenerator.ts`。
+- `src/input/InputController.ts`：簡報筆／鍵盤全映射、F5 防誤重整、數字跳頁、Hash 同步、`KeyO` 匯入與 `KeyP`/`KeyR`/`KeyU` 短片影片控制。
+- `src/engine/`：`ParticleTransitionManager.ts`、7 種取樣器（`ImageTextureSampler`、`PdfSlideSampler`、`VideoFrameSampler`、`CodeClipSampler`、`DomRasterSampler`、`VectorPathSampler`、`MeshSurfaceSamplerAdapter`）、`WebGLParticleRenderer`、`CssFadeFallbackRenderer` 與 GLSL 著色器群。
+- `src/ui/`：`ScreenCurtain.ts`、`PresentationHud.ts`、`DropzoneOverlay.ts`。
 
 ## 2. 已完成功能
 
-- **Phase 1–5 全部完成並通過無頭 Chrome 端對端壓測（0 錯誤）**：
-  - 核心播放器與上台防翻車 6 項護盾（F5 攔截全螢幕、16:9 ＋ 1080p 渲染上限、Ping-Pong FBO 連按中斷、Shader 預熱、`KeyT` 降級 ＋ `webglcontextlost` 自動自癒、PWA Service Worker 斷網快取）。
-  - WebGL 粒子轉場引擎：雙層前景顯著度合成、四大預設風格（`sweep` / `curl-wind` / `depth-burst` / `pixel-grid`）、三段細緻度（32K / 73K / 130K），並支援 SVG 輪廓與 3D 表面點雲共用粒子池互轉。
-  - 完整多元素與實戰工作流：本機離線 PDF／多圖拖曳匯入、GitHub 多場次目錄（`?deck=`）、PDF 穿插程式碼短片（`insertions`/`replacePage`）、LLM 程式碼短片系統與提示詞指南、互動 DOM 快照、SVG 路徑採樣、3D 模型表面撒點。
-  - 線上自動部署：https://reymnbvv-crypto.github.io/val/
+- **Phase 1–5 完成並通過無頭 Chrome 壓測（0 錯誤）**：核心播放器、WebGL 四大風格＋Ping-Pong FBO 中斷、共用點雲粒子池、離線 PDF／多圖／LLM 短片／互動 DOM／SVG 輪廓／3D 網格取樣器、PWA 斷網快取與 GitHub Pages 自動部署（https://reymnbvv-crypto.github.io/val/）。
+- **新增 `.mp4` / `.webm` 影片支援與 `upload/` 收件匣工作流**：
+  - 實作 `VideoFrameSampler`：支援首幀預載進場粒子化、退場瞬間擷取當前播放影格粒子化、預設進頁自動播放（可透過 `manifest.json` 的 `defaultVideoAutoplay` 或單筆 `autoplay` 編輯）、自動靜音降級＋`KeyU` 靜音切換、開黑／白幕自動暫停與恢復、支援本機拖曳 `.mp4`/`.webm`。
+  - 修正 `public/sw.js` 僅快取 `status === 200` 回應以相容影片 HTTP 206 Range 串流。
+  - 建立根目錄 `upload/`（附 `upload/README.md`），並同步規範至 `AGENTS.md` 第 5 節。
 
 ## 3. 進行中與待辦事項（Next Steps）
 
-- 初始規劃之 Phase 1–5 均已實作並驗證完成，目前無阻塞待辦。
-- 後續可視實際上台體驗自由擴充：
-  - 新增個人正式簡報場次至 `public/decks/<場次>/` 或 `public/slides/`。
-  - 依 `docs/CLIP_PROMPT_GUIDE.md` 產出更多專屬主題 LLM 程式碼短片。
-  - 若需講者雙螢幕備忘稿視窗（Speaker Notes + 計時器），可作為下一階段新功能獨立擴充。
+- 所有已確認功能均已實作並驗證完成，隨時待命接收使用者上傳至 `upload/` 的正式簡報與客製短片／3D 整合需求。
 
 ## 4. 活躍文件導航
 
-- 目前無執行中之臨時規劃檔（`PLAN_ARCHITECTURE.md` 已於全階段完成後依規範清除）。
+- 目前無執行中之臨時規劃檔。
