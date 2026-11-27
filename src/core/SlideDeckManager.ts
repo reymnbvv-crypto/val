@@ -17,7 +17,7 @@ export interface ManifestSlideEntry {
   muted?: boolean;
   posterTimeSec?: number;
   svgMarkup?: string;
-  meshPreset?: 'torus-knot' | 'icosahedron' | 'orbital-rings';
+  meshPreset?: 'torus-knot' | 'icosahedron' | 'orbital-rings' | 'yersinia-pestis';
   title?: string;
   preset?: TransitionPresetId;
   durationMs?: number;
@@ -50,6 +50,7 @@ export interface ResolvedDeck {
 }
 
 interface DeckCatalogFile {
+  defaultDeck?: string;
   decks?: DeckCatalogEntry[];
 }
 
@@ -71,6 +72,7 @@ export class SlideDeckManager {
   private activeObjectUrls: string[] = [];
   private activePdfDocKey: string | null = null;
   private catalog: DeckCatalogEntry[] = [];
+  private defaultDeckId: string | null = null;
 
   constructor(pdfSampler: PdfSlideSampler) {
     this.pdfSampler = pdfSampler;
@@ -85,6 +87,7 @@ export class SlideDeckManager {
       const res = await fetch('./decks/decks.json', { cache: 'no-store' });
       if (res.ok) {
         const parsed = (await res.json()) as DeckCatalogFile;
+        this.defaultDeckId = parsed.defaultDeck?.trim() || null;
         if (Array.isArray(parsed.decks) && parsed.decks.length > 0) {
           this.catalog = parsed.decks;
           return this.getCatalog();
@@ -109,7 +112,8 @@ export class SlideDeckManager {
    * 啟動載入優先順序：
    * 1. 網址參數 `?deck=<id>`
    * 2. `./slides/manifest.json`（若有填入 pdf 或 slides）
-   * 3. 內建範例簡報
+   * 3. `decks.json` 指定之 `defaultDeck`
+   * 4. 內建範例簡報
    */
   public async loadInitialDeck(): Promise<ResolvedDeck> {
     await this.loadCatalog();
@@ -124,6 +128,15 @@ export class SlideDeckManager {
     const fromDefault = await this.tryLoadManifestUrl('./slides/manifest.json', 'default-slides');
     if (fromDefault) {
       return fromDefault;
+    }
+
+    if (this.defaultDeckId && this.defaultDeckId !== 'demo') {
+      try {
+        const defaultDeck = await this.loadDeckById(this.defaultDeckId);
+        if (defaultDeck) return defaultDeck;
+      } catch {
+        // 預設場次載入失敗時優雅退回內建示範簡報
+      }
     }
 
     return this.loadDemoDeck();

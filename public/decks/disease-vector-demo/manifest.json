@@ -1,0 +1,29 @@
+{
+  "title": "疾病媒介demo",
+  "defaultPreset": "sweep",
+  "defaultVideoAutoplay": true,
+  "pdf": "black-death.pdf",
+  "pageOverrides": {
+    "1": { "preset": "curl-wind", "durationMs": 1000 },
+    "4": { "preset": "sweep" },
+    "8": { "preset": "sweep" }
+  },
+  "insertions": [
+    {
+      "afterPage": 3,
+      "kind": "clip",
+      "title": "黑死病歐洲擴散動態地圖（1346–1353）",
+      "src": "clips/black-death-europe-map.html",
+      "preset": "curl-wind",
+      "durationMs": 1100
+    },
+    {
+      "afterPage": 7,
+      "kind": "mesh3d",
+      "title": "鼠疫桿菌 3D 結構展示（Yersinia pestis）",
+      "meshPreset": "yersinia-pestis",
+      "preset": "depth-burst",
+      "durationMs": 1150
+    }
+  ]
+}

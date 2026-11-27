@@ -236,6 +236,18 @@ export class CodeClipSampler implements ISlideSampler {
         liveIframe.src = src;
         liveIframe.title = slide.title ?? 'HTML 程式碼短片';
         liveIframe.className = 'clip-iframe';
+        liveIframe.addEventListener(
+          'load',
+          () => {
+            try {
+              const win = liveIframe.contentWindow as ClipWindow | null;
+              win?.__PRESENTATION_CLIP__?.restart?.();
+            } catch {
+              // 忽略跨網域例外
+            }
+          },
+          { once: true },
+        );
         activeIframe = liveIframe;
         containerEl.replaceChildren(liveIframe);
       },

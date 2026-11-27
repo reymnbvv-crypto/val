@@ -1,9 +1,16 @@
 {
+  "defaultDeck": "disease-vector-demo",
   "decks": [
+    {
+      "id": "disease-vector-demo",
+      "title": "疾病媒介demo",
+      "description": "黑死病課堂報告（20 頁 PDF ＋ 第 3 頁後歐洲擴散動態地圖 ＋ 第 7 頁後 3D 鼠疫桿菌展示）",
+      "manifestUrl": "./decks/disease-vector-demo/manifest.json"
+    },
     {
       "id": "demo",
       "title": "內建全功能示範簡報",
-      "description": "展示靜態頁、即時程式碼短片、獨立 HTML 短片與粒子互轉",
+      "description": "展示靜態頁、即時程式碼短片、互動 DOM、SVG 輪廓與 3D 點雲互轉",
       "builtIn": true
     },
     {

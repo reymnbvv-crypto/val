@@ -8,6 +8,7 @@ import type {
   SlideDescriptor,
   SlideKind,
 } from '../../types/presentation';
+import { createYersiniaPestisSample } from './YersiniaPestis3D';
 
 const TARGET_WIDTH = 1920;
 const TARGET_HEIGHT = 1080;
@@ -32,6 +33,9 @@ export class MeshSurfaceSamplerAdapter implements ISlideSampler {
 
   public async sample(slide: SlideDescriptor): Promise<ParticleSampleData> {
     const preset = slide.meshPreset ?? 'torus-knot';
+    if (preset === 'yersinia-pestis') {
+      return createYersiniaPestisSample(slide);
+    }
     const baseCloud = this.sampleMeshSurface(preset, SURFACE_POINT_COUNT);
 
     // 供進退場同步當前旋轉角度的可變世界空間點雲副本

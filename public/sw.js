@@ -1,10 +1,12 @@
 // 粒子轉場簡報系統 PWA 離線快取 Service Worker（支援 GitHub Pages 子路徑與斷網放映）
-const CACHE_NAME = 'particle-presentation-v1';
+const CACHE_NAME = 'particle-presentation-v2';
 const CORE_SHELL_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './decks/decks.json',
+  './decks/disease-vector-demo/manifest.json',
+  './decks/disease-vector-demo/clips/black-death-europe-map.html',
   './slides/manifest.json',
   './clips/neural-pulse.html',
 ];

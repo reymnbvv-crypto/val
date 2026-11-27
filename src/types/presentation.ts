@@ -61,7 +61,7 @@ export interface SlideDescriptor {
   clipOptions?: Record<string, unknown>;
   videoOptions?: VideoSlideOptions;
   svgMarkup?: string;
-  meshPreset?: 'torus-knot' | 'icosahedron' | 'orbital-rings';
+  meshPreset?: 'torus-knot' | 'icosahedron' | 'orbital-rings' | 'yersinia-pestis';
   htmlElement?: HTMLElement;
   htmlFactory?: () => HTMLElement;
   presetOverride?: TransitionPresetId;
