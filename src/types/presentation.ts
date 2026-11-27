@@ -1,0 +1,165 @@
+import type * as THREE from 'three';
+
+export type SlideKind = 'image' | 'pdf-page' | 'video' | 'html' | 'svg' | 'mesh3d';
+
+export type TransitionPresetId = 'sweep' | 'curl-wind' | 'depth-burst' | 'pixel-grid';
+
+export type QualityLevel = 'medium' | 'high' | 'ultra';
+
+export type CurtainMode = 'none' | 'black' | 'white';
+
+export type RenderEngineMode = 'webgl' | 'fallback';
+
+export type AppStatus = 'idle' | 'loading' | 'presenting' | 'transitioning';
+
+export interface SlideDescriptor {
+  id: string;
+  kind: SlideKind;
+  title?: string;
+  src?: string;
+  canvas?: HTMLCanvasElement;
+  pdfPageIndex?: number;
+  htmlElement?: HTMLElement;
+  presetOverride?: TransitionPresetId;
+  durationMsOverride?: number;
+}
+
+export interface ParticleSampleData {
+  texture: THREE.Texture | null;
+  salienceTexture?: THREE.Texture | null;
+  dominantBgColor: { r: number; g: number; b: number };
+  aspectRatio: number;
+  sourceWidth: number;
+  sourceHeight: number;
+  previewElement: HTMLCanvasElement | HTMLImageElement;
+  dispose(): void;
+}
+
+export interface ISlideSampler {
+  readonly supportedKinds: readonly SlideKind[];
+  sample(slide: SlideDescriptor): Promise<ParticleSampleData>;
+}
+
+export interface TransitionOptions {
+  preset: TransitionPresetId;
+  durationMs: number;
+  direction: 1 | -1;
+  origin?: { x: number; y: number };
+}
+
+export interface ITransitionRenderer {
+  readonly mode: RenderEngineMode;
+  readonly isTransitioning: boolean;
+  transition(
+    from: ParticleSampleData,
+    to: ParticleSampleData,
+    options: TransitionOptions,
+    onComplete: () => void,
+  ): void;
+  interruptTo(
+    newTarget: ParticleSampleData,
+    options: TransitionOptions,
+    onComplete: () => void,
+  ): void;
+  cancel(): void;
+  resize(width: number, height: number, pixelRatio: number): void;
+  dispose(): void;
+}
+
+export interface ViewportMetrics {
+  cssWidth: number;
+  cssHeight: number;
+  renderWidth: number;
+  renderHeight: number;
+  pixelRatio: number;
+}
+
+export interface PresentationState {
+  status: AppStatus;
+  currentIndex: number;
+  totalSlides: number;
+  preset: TransitionPresetId;
+  quality: QualityLevel;
+  engineMode: RenderEngineMode;
+  curtain: CurtainMode;
+  isFullscreen: boolean;
+  jumpBuffer: string;
+  deckTitle: string;
+}
+
+export interface QualityConfig {
+  id: QualityLevel;
+  label: string;
+  gridWidth: number;
+  gridHeight: number;
+  particleCount: number;
+}
+
+export const QUALITY_CONFIGS: Record<QualityLevel, QualityConfig> = {
+  medium: {
+    id: 'medium',
+    label: '中',
+    gridWidth: 240,
+    gridHeight: 135,
+    particleCount: 240 * 135,
+  },
+  high: {
+    id: 'high',
+    label: '高',
+    gridWidth: 360,
+    gridHeight: 202,
+    particleCount: 360 * 202,
+  },
+  ultra: {
+    id: 'ultra',
+    label: '超高',
+    gridWidth: 480,
+    gridHeight: 270,
+    particleCount: 480 * 270,
+  },
+};
+
+export const QUALITY_ORDER: readonly QualityLevel[] = ['medium', 'high', 'ultra'];
+
+export interface PresetMeta {
+  id: TransitionPresetId;
+  label: string;
+  shortLabel: string;
+  description: string;
+  defaultDurationMs: number;
+}
+
+export const PRESET_LIST: readonly PresetMeta[] = [
+  {
+    id: 'sweep',
+    label: '方向性掃描解構',
+    shortLabel: '掃描',
+    description: '順應前後翻頁方向波浪掃描重組，俐落專業',
+    defaultDurationMs: 900,
+  },
+  {
+    id: 'curl-wind',
+    label: '微風流體飄散',
+    shortLabel: '微風',
+    description: '3D Curl Noise 柔和空氣流場，電影感過渡',
+    defaultDurationMs: 1150,
+  },
+  {
+    id: 'depth-burst',
+    label: '3D 景深爆發重組',
+    shortLabel: '3D 爆發',
+    description: '立體透視與景深柔焦散開再凝聚',
+    defaultDurationMs: 1050,
+  },
+  {
+    id: 'pixel-grid',
+    label: '高密度像素格點',
+    shortLabel: '像素',
+    description: '區塊階梯波紋與銳利數位像素重組',
+    defaultDurationMs: 880,
+  },
+];
+
+export const PRESET_MAP: Record<TransitionPresetId, PresetMeta> = Object.fromEntries(
+  PRESET_LIST.map((preset) => [preset.id, preset]),
+) as Record<TransitionPresetId, PresetMeta>;

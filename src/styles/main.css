@@ -1,0 +1,402 @@
+/* 離線字體與設計系統變數（零 CDN 依賴，高對比演講舞台專用） */
+:root {
+  --bg-stage-surround: #000000;
+  --surface-dock: rgba(16, 18, 22, 0.84);
+  --surface-panel: rgba(18, 20, 25, 0.94);
+  --surface-hover: rgba(255, 255, 255, 0.1);
+  --surface-active: rgba(217, 168, 92, 0.22);
+  --border-subtle: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.24);
+  --text-primary: #f4f2ec;
+  --text-secondary: rgba(244, 242, 236, 0.68);
+  --text-muted: rgba(244, 242, 236, 0.45);
+  --accent-amber: #dfb166;
+  --accent-amber-text: #14120e;
+  --accent-teal: #58b8a8;
+  --danger-soft: #e07a68;
+
+  --font-sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "SF Pro Display",
+    -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-elevated: 0 18px 48px rgba(0, 0, 0, 0.56);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-stage-surround);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.app-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg-stage-surround);
+}
+
+.app-shell.cursor-hidden,
+.app-shell.cursor-hidden * {
+  cursor: none !important;
+}
+
+/* 16:9 等比居中容器（黑邊自動補齊） */
+.viewport-letterbox {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000000;
+}
+
+.stage-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #090b0e;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+/* 底層靜態或互動簡報層 */
+.slide-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  transition: opacity 80ms linear;
+}
+
+.slide-layer.is-masked {
+  visibility: hidden;
+}
+
+.slide-visual {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+/* 頂層轉場覆蓋畫布（粒子 WebGL 或降級淡入淡出） */
+.transition-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.css-fade-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  will-change: opacity;
+}
+
+/* 黑幕／白幕遮罩（高於舞台、低於極少數系統提示） */
+.screen-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.screen-curtain[data-mode="black"] {
+  background: #000000;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.screen-curtain[data-mode="white"] {
+  background: #ffffff;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* HUD 覆蓋層 */
+.hud-root {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+}
+
+/* 角落短暫狀態提示 Toast */
+.hud-toast {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  padding: 9px 15px;
+  border-radius: var(--radius-md);
+  background: var(--surface-dock);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  box-shadow: var(--shadow-elevated);
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 180ms ease, transform 180ms ease;
+  pointer-events: none;
+}
+
+.hud-toast.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.hud-toast[data-tone="warn"] {
+  border-color: rgba(224, 122, 104, 0.45);
+  color: #f6c2b8;
+}
+
+/* 數字跳頁緩衝提示 */
+.hud-jump-badge {
+  position: fixed;
+  right: 24px;
+  bottom: 76px;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-strong);
+  backdrop-filter: blur(14px);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  box-shadow: var(--shadow-elevated);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 140ms ease, transform 140ms ease;
+  pointer-events: none;
+}
+
+.hud-jump-badge.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.hud-jump-number {
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--accent-amber);
+  margin: 0 4px;
+}
+
+/* 底部感應區與隱藏式控制台 */
+.hud-bottom-hover-zone {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 54px;
+  pointer-events: auto;
+}
+
+.hud-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translate(-50%, 16px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  max-width: calc(100vw - 32px);
+  border-radius: var(--radius-lg);
+  background: var(--surface-dock);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-elevated);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+
+.hud-dock.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+
+.hud-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hud-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--border-subtle);
+  margin: 0 4px;
+}
+
+.hud-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.hud-btn:hover {
+  background: var(--surface-hover);
+}
+
+.hud-btn:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 1px;
+}
+
+.hud-btn.is-active {
+  background: var(--surface-active);
+  border-color: rgba(223, 177, 102, 0.42);
+  color: var(--accent-amber);
+}
+
+.hud-btn.is-warn {
+  background: rgba(224, 122, 104, 0.16);
+  border-color: rgba(224, 122, 104, 0.42);
+  color: #f4b6ab;
+}
+
+.hud-counter {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 0 6px;
+  min-width: 62px;
+  text-align: center;
+}
+
+/* 快捷鍵速查面板 */
+.hud-help-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease;
+}
+
+.hud-help-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.hud-help-modal {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  padding: 24px 26px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-elevated);
+}
+
+.hud-help-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.hud-help-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.hud-help-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 10px 20px;
+}
+
+.hud-shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+}
+
+.hud-shortcut-label {
+  color: var(--text-secondary);
+}
+
+.hud-kbd {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-primary);
+}
+
+@media (max-width: 820px) {
+  .hud-dock {
+    flex-wrap: wrap;
+    justify-content: center;
+    bottom: 12px;
+    padding: 8px;
+  }
+
+  .hud-divider {
+    display: none;
+  }
+}

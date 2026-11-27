@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="離線 WebGL 粒子轉場網頁簡報播放器，支援 PowerPoint、Canva、Google Slides 匯出 PDF／圖片與無線簡報筆操作。"
+    />
+    <title>粒子轉場簡報播放器 — Particle Presentation</title>
+  </head>
+  <body>
+    <main id="app" class="app-shell" aria-label="簡報放映舞台">
+      <div id="viewport-letterbox" class="viewport-letterbox">
+        <div id="stage-frame" class="stage-frame" role="region" aria-live="polite">
+          <div id="slide-layer" class="slide-layer"></div>
+          <div id="transition-layer" class="transition-layer" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <div id="screen-curtain" class="screen-curtain" data-mode="none" aria-hidden="true"></div>
+      <div id="hud-root" class="hud-root"></div>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
