@@ -1,0 +1,19 @@
+{
+  "name": "粒子轉場網頁簡報播放器",
+  "short_name": "粒子簡報",
+  "description": "離線 WebGL 粒子轉場網頁簡報系統，支援 PDF、多場次、LLM 程式碼短片、互動 DOM、SVG 與 3D 點雲。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#000000",
+  "theme_color": "#0d1015",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%230d1015'/%3E%3Ccircle cx='72' cy='96' r='26' fill='%23dfb166'/%3E%3Ccircle cx='128' cy='66' r='16' fill='%2358b8a8'/%3E%3Ccircle cx='134' cy='128' r='13' fill='%23f4f2ec'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

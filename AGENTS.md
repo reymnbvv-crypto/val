@@ -59,7 +59,7 @@
 
 ## 5. 本專案專屬設定（依個別專案填寫）
 
-- **專案名稱與類型**：（例如：網頁遊戲 / 前端工具 / 資料視覺化）
-- **技術棧與執行方式**：（例如：原生 HTML5 + ES Modules、無需建置工具，可用 `python -m http.server 8000` 預覽）
-- **介面與語言規範**：預設使用繁體中文（台灣用語）撰寫介面文字與註解。
-- **專案特定限制**：（可在此補充本專案不可更動的固定規則，若無則留空）
+- **專案名稱與類型**：粒子轉場網頁簡報系統（Particle Transition Web Presentation — 離線網頁簡報播放器）
+- **技術棧與執行方式**：Vite + TypeScript + Three.js（自訂 GLSL Shader）+ 本機打包 `pdfjs-dist` + `modern-screenshot` + PWA Service Worker；零 CDN 依賴，支援 `npm run dev` / `npm run build` / `npm run preview`，並由 `.github/workflows/deploy.yml` 自動部署至 GitHub Pages。
+- **介面與語言規範**：預設使用繁體中文（台灣用語）撰寫介面文字、文件與註解。
+- **專案特定限制**：所有相依套件與 Worker 必須維持本機離線打包（禁止引入外部 CDN）；維持無線簡報筆操作與 `F5` 全螢幕防誤重整等上台防護機制不可移除。

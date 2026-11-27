@@ -20,3 +20,12 @@ const app = new PresentationApp({
 });
 
 void app.boot();
+
+// 生產環境自動註冊離線快取 Service Worker（開演前載入過一次，演講途中斷網仍可穩定放映）
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
+      // 受限環境（例如 file://）略過 Service Worker 註冊，不影響主播放器運作
+    });
+  });
+}
