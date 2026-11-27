@@ -13,6 +13,7 @@ export interface InputActions {
   cyclePreset(step: 1 | -1): void;
   cycleQuality(): void;
   toggleHud(): void;
+  openImport?(): void;
   onJumpBufferChange(buffer: string): void;
   getTotalSlides(): number;
   isCurtainActive(): boolean;
@@ -174,6 +175,13 @@ export class InputController {
     if (e.code === 'KeyH') {
       e.preventDefault();
       this.actions.toggleHud();
+      return;
+    }
+
+    // 開啟簡報匯入彈窗（PDF / 多圖）
+    if (e.code === 'KeyO' && !this.actions.isCurtainActive()) {
+      e.preventDefault();
+      this.actions.openImport?.();
       return;
     }
 

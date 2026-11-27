@@ -9,12 +9,14 @@ import {
   type SlideDescriptor,
   type TransitionPresetId,
 } from '../types/presentation';
-import { createDemoSlides } from './DemoDeckGenerator';
 import { StageViewport } from './StageViewport';
+import { SlideDeckManager, type ResolvedDeck } from './SlideDeckManager';
 import { InputController } from '../input/InputController';
 import { ScreenCurtain } from '../ui/ScreenCurtain';
 import { PresentationHud } from '../ui/PresentationHud';
+import { DropzoneOverlay } from '../ui/DropzoneOverlay';
 import { ParticleTransitionManager } from '../engine/ParticleTransitionManager';
+import { PdfSlideSampler } from '../engine/samplers/PdfSlideSampler';
 
 interface AppDomRefs {
   appShellEl: HTMLElement;
@@ -28,14 +30,17 @@ interface AppDomRefs {
 
 /**
  * 簡報播放器主協調器：
- * 管理簡報狀態機、16:9 舞台、輸入控制、粒子轉場調度與緊急降級切換。
+ * 管理簡報狀態機、16:9 舞台、離線 PDF／圖片預載、輸入控制、粒子轉場調度與緊急降級切換。
  */
 export class PresentationApp {
   private readonly dom: AppDomRefs;
   private readonly viewport: StageViewport;
   private readonly curtain: ScreenCurtain;
   private readonly hud: PresentationHud;
+  private readonly dropzone: DropzoneOverlay;
   private readonly input: InputController;
+  private readonly pdfSampler: PdfSlideSampler;
+  private readonly deckManager: SlideDeckManager;
   private readonly transitionManager: ParticleTransitionManager;
 
   private slides: SlideDescriptor[] = [];
@@ -47,6 +52,8 @@ export class PresentationApp {
     this.dom = dom;
     this.viewport = new StageViewport(dom.letterboxEl, dom.stageEl);
     this.curtain = new ScreenCurtain(dom.curtainEl);
+    this.pdfSampler = new PdfSlideSampler();
+    this.deckManager = new SlideDeckManager(this.pdfSampler);
 
     this.state = {
       status: 'idle',
@@ -69,6 +76,18 @@ export class PresentationApp {
       onToggleFallback: () => this.toggleFallbackMode(),
       onToggleCurtain: (mode) => this.toggleCurtain(mode),
       onToggleFullscreen: () => this.toggleFullscreen(),
+      onRequestImport: () => this.dropzone.openModal(),
+    });
+
+    this.dropzone = new DropzoneOverlay(dom.hudRootEl, {
+      onImportFiles: async (files) => {
+        await this.handleLocalImport(files);
+      },
+      onLoadDemo: async () => {
+        const deck = await this.deckManager.loadDemoDeck();
+        await this.loadResolvedDeck(deck, false);
+        this.hud.showToast('已切回內建 6 頁範例簡報');
+      },
     });
 
     this.transitionManager = new ParticleTransitionManager(
@@ -91,6 +110,7 @@ export class PresentationApp {
         },
       },
     );
+    this.transitionManager.registerSampler(this.pdfSampler);
     this.state.engineMode = this.transitionManager.getMode();
 
     this.input = new InputController(dom.appShellEl, dom.stageEl, {
@@ -111,13 +131,14 @@ export class PresentationApp {
         const pinned = this.hud.togglePinnedDock();
         this.hud.showToast(pinned ? '已釘選底部控制列（按 H 隱藏）' : '已隱藏控制列');
       },
+      openImport: () => this.dropzone.openModal(),
       onJumpBufferChange: (buffer) => {
         this.state.jumpBuffer = buffer;
         this.syncHud();
       },
       getTotalSlides: () => this.slides.length,
       isCurtainActive: () => this.curtain.getMode() !== 'none',
-      isModalOpen: () => this.hud.isHelpOpen(),
+      isModalOpen: () => this.hud.isHelpOpen() || this.dropzone.isOpen(),
     });
 
     this.viewport.subscribe((metrics) => {
@@ -129,25 +150,60 @@ export class PresentationApp {
 
   public async boot(): Promise<void> {
     this.state.status = 'loading';
-    const demoSlides = createDemoSlides();
-    await this.loadDeck(demoSlides, '內建範例簡報');
+    try {
+      const deck = await this.deckManager.loadInitialDeck();
+      const showProgress = deck.sourceKind !== 'demo';
+      await this.loadResolvedDeck(deck, showProgress, true);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '載入 manifest 失敗';
+      this.hud.showToast(`${msg}，已改載入內建範例簡報`, 'warn');
+      const fallbackDeck = await this.deckManager.loadDemoDeck();
+      await this.loadResolvedDeck(fallbackDeck, false, true);
+    }
   }
 
-  public async loadDeck(slides: SlideDescriptor[], deckTitle: string): Promise<void> {
+  public async loadDeck(
+    slides: SlideDescriptor[],
+    deckTitle: string,
+    showProgress = false,
+    respectUrlHash = false,
+  ): Promise<void> {
     this.transitionManager.cancel();
     this.dom.slideLayerEl.classList.remove('is-masked');
     this.disposeSamples();
 
+    this.state.status = 'loading';
     this.slides = slides;
     const sampled: ParticleSampleData[] = [];
-    for (const slide of slides) {
-      sampled.push(await this.transitionManager.sampleSlide(slide));
+
+    try {
+      if (showProgress) {
+        this.dropzone.showLoading(`正在預載「${deckTitle}」並上傳 GPU 貼圖…`, 0, slides.length);
+      }
+
+      for (let i = 0; i < slides.length; i++) {
+        sampled.push(await this.transitionManager.sampleSlide(slides[i]));
+        if (showProgress) {
+          this.dropzone.showLoading(
+            `正在預載「${deckTitle}」並上傳 GPU 貼圖…`,
+            i + 1,
+            slides.length,
+          );
+          // 讓瀏覽器繪製進度條更新，避免大型 PDF 預載時畫面凍結
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        }
+      }
+    } finally {
+      if (showProgress) {
+        this.dropzone.hideLoading();
+      }
     }
+
     this.samples = sampled;
     this.state.totalSlides = slides.length;
     this.state.deckTitle = deckTitle;
 
-    const initialIdx = this.input.readInitialSlideIndex(slides.length);
+    const initialIdx = respectUrlHash ? this.input.readInitialSlideIndex(slides.length) : 0;
     this.state.currentIndex = initialIdx;
     this.targetIndex = initialIdx;
     this.state.status = 'presenting';
@@ -155,6 +211,30 @@ export class PresentationApp {
     this.renderStaticSlide(initialIdx);
     this.input.syncHash(initialIdx);
     this.syncHud();
+  }
+
+  private async loadResolvedDeck(
+    deck: ResolvedDeck,
+    showProgress: boolean,
+    respectUrlHash = false,
+  ): Promise<void> {
+    if (deck.defaultPreset && PRESET_MAP[deck.defaultPreset]) {
+      this.state.preset = deck.defaultPreset;
+    }
+    await this.loadDeck(deck.slides, deck.title, showProgress, respectUrlHash);
+  }
+
+  private async handleLocalImport(files: FileList | File[]): Promise<void> {
+    try {
+      this.dropzone.showLoading('正在解析簡報檔案…', 0, 0);
+      const deck = await this.deckManager.importLocalFiles(files);
+      await this.loadResolvedDeck(deck, true, false);
+      this.hud.showToast(`已載入「${deck.title}」（共 ${deck.slides.length} 頁，全數預載完畢）`);
+    } catch (err) {
+      this.dropzone.hideLoading();
+      const message = err instanceof Error ? err.message : '匯入簡報失敗，請確認檔案格式';
+      this.hud.showToast(message, 'warn');
+    }
   }
 
   public nextSlide(origin?: { x: number; y: number }): void {
@@ -268,6 +348,9 @@ export class PresentationApp {
   }
 
   public clearCurtainOrModal(): boolean {
+    if (this.dropzone.closeModal()) {
+      return true;
+    }
     if (this.hud.isHelpOpen()) {
       this.hud.setHelpOpen(false);
       return true;
@@ -299,8 +382,10 @@ export class PresentationApp {
     document.removeEventListener('fullscreenchange', this.handleFullscreenChange);
     this.input.dispose();
     this.viewport.dispose();
+    this.dropzone.dispose();
     this.hud.dispose();
     this.transitionManager.dispose();
+    void this.deckManager.dispose();
     this.disposeSamples();
   }
 
