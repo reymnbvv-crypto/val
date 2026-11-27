@@ -3,7 +3,6 @@ import {
   PRESET_MAP,
   QUALITY_CONFIGS,
   QUALITY_ORDER,
-  type ITransitionRenderer,
   type ParticleSampleData,
   type PresentationState,
   type QualityLevel,
@@ -15,7 +14,7 @@ import { StageViewport } from './StageViewport';
 import { InputController } from '../input/InputController';
 import { ScreenCurtain } from '../ui/ScreenCurtain';
 import { PresentationHud } from '../ui/PresentationHud';
-import { CssFadeFallbackRenderer } from '../engine/renderers/CssFadeFallbackRenderer';
+import { ParticleTransitionManager } from '../engine/ParticleTransitionManager';
 
 interface AppDomRefs {
   appShellEl: HTMLElement;
@@ -29,7 +28,7 @@ interface AppDomRefs {
 
 /**
  * 簡報播放器主協調器：
- * 管理簡報狀態機、16:9 舞台、輸入控制、轉場調度與緊急降級切換。
+ * 管理簡報狀態機、16:9 舞台、輸入控制、粒子轉場調度與緊急降級切換。
  */
 export class PresentationApp {
   private readonly dom: AppDomRefs;
@@ -37,8 +36,7 @@ export class PresentationApp {
   private readonly curtain: ScreenCurtain;
   private readonly hud: PresentationHud;
   private readonly input: InputController;
-  private readonly fallbackRenderer: CssFadeFallbackRenderer;
-  private activeRenderer: ITransitionRenderer;
+  private readonly transitionManager: ParticleTransitionManager;
 
   private slides: SlideDescriptor[] = [];
   private samples: ParticleSampleData[] = [];
@@ -49,8 +47,6 @@ export class PresentationApp {
     this.dom = dom;
     this.viewport = new StageViewport(dom.letterboxEl, dom.stageEl);
     this.curtain = new ScreenCurtain(dom.curtainEl);
-    this.fallbackRenderer = new CssFadeFallbackRenderer(dom.transitionLayerEl);
-    this.activeRenderer = this.fallbackRenderer;
 
     this.state = {
       status: 'idle',
@@ -58,7 +54,7 @@ export class PresentationApp {
       totalSlides: 0,
       preset: 'sweep',
       quality: 'high',
-      engineMode: 'fallback',
+      engineMode: 'webgl',
       curtain: 'none',
       isFullscreen: Boolean(document.fullscreenElement),
       jumpBuffer: '',
@@ -74,6 +70,28 @@ export class PresentationApp {
       onToggleCurtain: (mode) => this.toggleCurtain(mode),
       onToggleFullscreen: () => this.toggleFullscreen(),
     });
+
+    this.transitionManager = new ParticleTransitionManager(
+      dom.transitionLayerEl,
+      this.state.quality,
+      {
+        onEngineModeAutoFallback: (reason) => {
+          this.state.engineMode = 'fallback';
+          this.dom.slideLayerEl.classList.remove('is-masked');
+          this.renderStaticSlide(this.state.currentIndex);
+          this.state.status = 'presenting';
+          this.syncHud();
+          this.hud.showToast(reason, 'warn');
+        },
+        onLowFpsWarning: (avgFps) => {
+          this.hud.showToast(
+            `偵測到轉場約 ${avgFps} FPS，可按 Q 調降細緻度或按 T 切換輕量淡入`,
+            'warn',
+          );
+        },
+      },
+    );
+    this.state.engineMode = this.transitionManager.getMode();
 
     this.input = new InputController(dom.appShellEl, dom.stageEl, {
       nextSlide: (origin) => this.nextSlide(origin),
@@ -103,7 +121,7 @@ export class PresentationApp {
     });
 
     this.viewport.subscribe((metrics) => {
-      this.activeRenderer.resize(metrics.cssWidth, metrics.cssHeight, metrics.pixelRatio);
+      this.transitionManager.resize(metrics.cssWidth, metrics.cssHeight, metrics.pixelRatio);
     });
 
     document.addEventListener('fullscreenchange', this.handleFullscreenChange);
@@ -116,11 +134,16 @@ export class PresentationApp {
   }
 
   public async loadDeck(slides: SlideDescriptor[], deckTitle: string): Promise<void> {
-    this.activeRenderer.cancel();
+    this.transitionManager.cancel();
+    this.dom.slideLayerEl.classList.remove('is-masked');
     this.disposeSamples();
 
     this.slides = slides;
-    this.samples = slides.map((slide) => this.createCanvasSample(slide));
+    const sampled: ParticleSampleData[] = [];
+    for (const slide of slides) {
+      sampled.push(await this.transitionManager.sampleSlide(slide));
+    }
+    this.samples = sampled;
     this.state.totalSlides = slides.length;
     this.state.deckTitle = deckTitle;
 
@@ -151,7 +174,7 @@ export class PresentationApp {
   public goToSlide(nextIndex: number, origin?: { x: number; y: number }): void {
     if (this.slides.length === 0) return;
     const clamped = Math.max(0, Math.min(this.slides.length - 1, nextIndex));
-    if (clamped === this.targetIndex && !this.activeRenderer.isTransitioning) {
+    if (clamped === this.targetIndex && !this.transitionManager.isTransitioning) {
       return;
     }
 
@@ -181,10 +204,10 @@ export class PresentationApp {
       this.syncHud();
     };
 
-    if (this.activeRenderer.isTransitioning) {
-      this.activeRenderer.interruptTo(toSample, options, onComplete);
+    if (this.transitionManager.isTransitioning) {
+      this.transitionManager.interruptTo(toSample, options, onComplete);
     } else {
-      this.activeRenderer.transition(fromSample, toSample, options, onComplete);
+      this.transitionManager.transition(fromSample, toSample, options, onComplete);
     }
   }
 
@@ -202,6 +225,13 @@ export class PresentationApp {
 
   public setQuality(quality: QualityLevel): void {
     this.state.quality = quality;
+    const wasTransitioning = this.transitionManager.isTransitioning;
+    this.transitionManager.setQuality(quality);
+    if (wasTransitioning) {
+      this.renderStaticSlide(this.state.currentIndex);
+      this.dom.slideLayerEl.classList.remove('is-masked');
+      this.state.status = 'presenting';
+    }
     this.syncHud();
     const cfg = QUALITY_CONFIGS[quality];
     this.hud.showToast(`粒子細緻度：${cfg.label}（${cfg.particleCount.toLocaleString()} 顆）`);
@@ -214,8 +244,21 @@ export class PresentationApp {
   }
 
   public toggleFallbackMode(): void {
-    // Phase 1 僅掛載 CSS 降級渲染器，Phase 2 將切入 WebGLParticleRenderer
-    this.hud.showToast('目前為 Phase 1 基礎淡入淡出引擎（Phase 2 將啟用 WebGL 粒子）', 'warn');
+    const wasTransitioning = this.transitionManager.isTransitioning;
+    const nextMode = this.transitionManager.toggleFallbackMode();
+    if (wasTransitioning) {
+      this.renderStaticSlide(this.state.currentIndex);
+      this.dom.slideLayerEl.classList.remove('is-masked');
+      this.state.status = 'presenting';
+    }
+    this.state.engineMode = nextMode;
+    this.syncHud();
+
+    if (nextMode === 'fallback') {
+      this.hud.showToast('已切換為緊急降級模式（輕量淡入淡出，按 T 恢復粒子）', 'warn');
+    } else {
+      this.hud.showToast('已恢復 WebGL 粒子轉場引擎');
+    }
   }
 
   public toggleCurtain(mode: 'black' | 'white'): void {
@@ -257,7 +300,7 @@ export class PresentationApp {
     this.input.dispose();
     this.viewport.dispose();
     this.hud.dispose();
-    this.fallbackRenderer.dispose();
+    this.transitionManager.dispose();
     this.disposeSamples();
   }
 
@@ -274,25 +317,6 @@ export class PresentationApp {
     const el = sample.previewElement;
     el.className = 'slide-visual';
     this.dom.slideLayerEl.replaceChildren(el);
-  }
-
-  private createCanvasSample(slide: SlideDescriptor): ParticleSampleData {
-    const canvas = slide.canvas ?? document.createElement('canvas');
-    if (!slide.canvas) {
-      canvas.width = 1920;
-      canvas.height = 1080;
-    }
-
-    return {
-      texture: null,
-      salienceTexture: null,
-      dominantBgColor: { r: 0.05, g: 0.06, b: 0.08 },
-      aspectRatio: canvas.width / Math.max(1, canvas.height),
-      sourceWidth: canvas.width,
-      sourceHeight: canvas.height,
-      previewElement: canvas,
-      dispose: () => {},
-    };
   }
 
   private disposeSamples(): void {
