@@ -284,7 +284,8 @@ export class WebGLParticleRenderer implements ITransitionRenderer {
     if (this.contextLost) return;
     this.renderer.compile(this.scene, this.camera);
     this.renderer.compile(this.captureScene, this.captureCamera);
-    this.renderer.setRenderTarget(this.posCaptureRTs[0]);
+    const warmWriteSlot: 0 | 1 = this.activeCaptureSlot === 0 ? 1 : 0;
+    this.renderer.setRenderTarget(this.posCaptureRTs[warmWriteSlot]);
     this.renderer.render(this.captureScene, this.captureCamera);
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.scene, this.camera);

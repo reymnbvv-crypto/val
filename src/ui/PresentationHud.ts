@@ -1,5 +1,8 @@
 import {
+  PRESET_CATEGORY_LABELS,
+  PRESET_CATEGORY_ORDER,
   PRESET_LIST,
+  PRESET_MAP,
   QUALITY_CONFIGS,
   type PresentationState,
   type TransitionPresetId,
@@ -23,20 +26,20 @@ const SHORTCUT_ITEMS: readonly [string, string][] = [
   ['B 或 .', '黑幕遮罩開關'],
   ['W 或 ,', '白幕遮罩開關'],
   ['1–9（後可接 0）+ Enter', '輸入頁碼直接跳頁'],
-  ['[ / ] 或 M', '切換粒子轉場風格'],
+  ['[ / ] 或 M', '切換 9 種粒子轉場風格（含進階 3D）'],
   ['Q', '切換粒子細緻度（中／高／超高）'],
   ['T', '緊急降級開關（粒子 ↔ 淡入淡出）'],
   ['H', '顯示／隱藏底部控制列'],
   ['O（字母）或單按 0', '切換庫內簡報／匯入本機檔案'],
   ['P / R / U', '短片與影片：暫停續播 / 重播 / 靜音切換'],
   ['Home / End', '跳至首頁 / 末頁'],
-  ['Escape', '關閉遮罩或離開全螢幕'],
+  ['Escape', '關閉彈窗、遮罩或離開全螢幕'],
 ];
 
 /**
  * 演講舞台低干擾 HUD：
  * - 平時完全隱藏；滑鼠移至畫面最底緣或按 KeyH 才浮現控制列
- * - 內建角落短暫狀態 Toast、數字跳頁預覽與快捷鍵速查彈窗
+ * - 內建分組彈出轉場選單（經典粒子／進階 3D 粒子）、角落 Toast、數字跳頁預覽與快捷鍵速查彈窗
  */
 export class PresentationHud {
   private readonly rootEl: HTMLElement;
@@ -47,19 +50,24 @@ export class PresentationHud {
   private readonly hoverZoneEl: HTMLDivElement;
   private readonly dockEl: HTMLDivElement;
   private readonly counterEl: HTMLSpanElement;
+  private readonly presetPickerEl: HTMLDivElement;
+  private readonly presetTriggerBtn: HTMLButtonElement;
+  private readonly presetTriggerValueEl: HTMLSpanElement;
+  private readonly presetPopoverEl: HTMLDivElement;
   private readonly qualityBtn: HTMLButtonElement;
   private readonly modeBtn: HTMLButtonElement;
   private readonly blackBtn: HTMLButtonElement;
   private readonly whiteBtn: HTMLButtonElement;
   private readonly fsBtn: HTMLButtonElement;
   private readonly importBtn: HTMLButtonElement | null;
-  private readonly presetBtns = new Map<TransitionPresetId, HTMLButtonElement>();
+  private readonly presetOptionBtns = new Map<TransitionPresetId, HTMLButtonElement>();
   private readonly helpBackdropEl: HTMLDivElement;
 
   private toastTimer: number | null = null;
   private hoverHideTimer: number | null = null;
   private pinnedVisible = false;
   private hoverVisible = false;
+  private presetMenuOpen = false;
   private helpOpen = false;
   private deckActive = false;
 
@@ -98,16 +106,43 @@ export class PresentationHud {
     const nextBtn = this.createButton('下一頁 ›', 'btn-next', () => this.callbacks.onNext());
     navGroup.append(prevBtn, this.counterEl, nextBtn);
 
-    // 轉場預設風格群組
+    // 轉場預設風格分組彈出選擇器
     const presetGroup = this.createGroup();
-    for (const preset of PRESET_LIST) {
-      const btn = this.createButton(preset.shortLabel, `btn-preset-${preset.id}`, () =>
-        this.callbacks.onSelectPreset(preset.id),
-      );
-      btn.title = `${preset.label}：${preset.description}`;
-      this.presetBtns.set(preset.id, btn);
-      presetGroup.appendChild(btn);
-    }
+    this.presetPickerEl = document.createElement('div');
+    this.presetPickerEl.className = 'hud-preset-picker';
+
+    this.presetTriggerBtn = document.createElement('button');
+    this.presetTriggerBtn.type = 'button';
+    this.presetTriggerBtn.id = 'btn-preset-picker';
+    this.presetTriggerBtn.className = 'hud-btn hud-preset-trigger';
+    this.presetTriggerBtn.title = '選擇粒子轉場風格（快捷鍵 [ / ] 或 M 快速循環）';
+    this.presetTriggerBtn.setAttribute('aria-haspopup', 'listbox');
+    this.presetTriggerBtn.setAttribute('aria-expanded', 'false');
+
+    const kickerEl = document.createElement('span');
+    kickerEl.className = 'hud-preset-trigger-kicker';
+    kickerEl.textContent = '轉場';
+
+    this.presetTriggerValueEl = document.createElement('span');
+    this.presetTriggerValueEl.className = 'hud-preset-trigger-value';
+    this.presetTriggerValueEl.textContent = PRESET_MAP.sweep.shortLabel;
+
+    const chevronEl = document.createElement('span');
+    chevronEl.className = 'hud-preset-chevron';
+    chevronEl.setAttribute('aria-hidden', 'true');
+    chevronEl.innerHTML =
+      '<svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.5 7.5L6 4L9.5 7.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    this.presetTriggerBtn.append(kickerEl, this.presetTriggerValueEl, chevronEl);
+    this.presetTriggerBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.presetTriggerBtn.blur();
+      this.setPresetMenuOpen(!this.presetMenuOpen);
+    });
+
+    this.presetPopoverEl = this.buildPresetPopover();
+    this.presetPickerEl.append(this.presetPopoverEl, this.presetTriggerBtn);
+    presetGroup.appendChild(this.presetPickerEl);
 
     // 細緻度與降級開關群組
     const engineGroup = this.createGroup();
@@ -174,6 +209,7 @@ export class PresentationHud {
       this.dockEl,
       this.helpBackdropEl,
     );
+    document.addEventListener('click', this.handleDocumentClick);
     this.setDeckActive(false);
   }
 
@@ -182,8 +218,14 @@ export class PresentationHud {
     const total = String(state.totalSlides).padStart(2, '0');
     this.counterEl.textContent = `${current} / ${total}`;
 
-    for (const [id, btn] of this.presetBtns.entries()) {
-      btn.classList.toggle('is-active', id === state.preset);
+    const activePreset = PRESET_MAP[state.preset] ?? PRESET_MAP.sweep;
+    this.presetTriggerValueEl.textContent = activePreset.shortLabel;
+    this.presetTriggerBtn.title = `目前轉場：${activePreset.label}（點擊展開全部，或按 [ / ] / M 切換）`;
+
+    for (const [id, btn] of this.presetOptionBtns.entries()) {
+      const selected = id === state.preset;
+      btn.classList.toggle('is-active', selected);
+      btn.setAttribute('aria-selected', selected ? 'true' : 'false');
     }
 
     const q = QUALITY_CONFIGS[state.quality];
@@ -225,6 +267,7 @@ export class PresentationHud {
     if (!active) {
       this.hoverVisible = false;
       this.pinnedVisible = false;
+      this.setPresetMenuOpen(false);
       this.setHelpOpen(false);
     }
     this.syncDockVisibility();
@@ -233,8 +276,21 @@ export class PresentationHud {
   public togglePinnedDock(): boolean {
     if (!this.deckActive) return false;
     this.pinnedVisible = !this.pinnedVisible;
+    if (!this.pinnedVisible) {
+      this.setPresetMenuOpen(false);
+    }
     this.syncDockVisibility();
     return this.pinnedVisible;
+  }
+
+  public isPresetMenuOpen(): boolean {
+    return this.presetMenuOpen;
+  }
+
+  public closePresetMenu(): boolean {
+    if (!this.presetMenuOpen) return false;
+    this.setPresetMenuOpen(false);
+    return true;
   }
 
   public isHelpOpen(): boolean {
@@ -243,15 +299,43 @@ export class PresentationHud {
 
   public setHelpOpen(open: boolean): void {
     this.helpOpen = open;
+    if (open) {
+      this.setPresetMenuOpen(false);
+    }
     this.helpBackdropEl.classList.toggle('is-open', open);
     this.helpBackdropEl.setAttribute('aria-hidden', open ? 'false' : 'true');
   }
 
   public dispose(): void {
+    document.removeEventListener('click', this.handleDocumentClick);
     if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
     if (this.hoverHideTimer !== null) window.clearTimeout(this.hoverHideTimer);
     this.rootEl.innerHTML = '';
   }
+
+  private setPresetMenuOpen(open: boolean): void {
+    if (this.presetMenuOpen === open) return;
+    this.presetMenuOpen = open;
+    this.presetPickerEl.classList.toggle('is-open', open);
+    this.presetTriggerBtn.classList.toggle('is-active', open);
+    this.presetTriggerBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    this.presetPopoverEl.setAttribute('aria-hidden', open ? 'false' : 'true');
+
+    if (open && this.hoverHideTimer !== null) {
+      window.clearTimeout(this.hoverHideTimer);
+      this.hoverHideTimer = null;
+    }
+    this.syncDockVisibility();
+  }
+
+  private readonly handleDocumentClick = (e: MouseEvent): void => {
+    if (!this.presetMenuOpen) return;
+    const target = e.target as Node | null;
+    if (target && this.presetPickerEl.contains(target)) {
+      return;
+    }
+    this.setPresetMenuOpen(false);
+  };
 
   private readonly handleDockEnter = (): void => {
     if (!this.deckActive) return;
@@ -264,10 +348,12 @@ export class PresentationHud {
   };
 
   private readonly handleDockLeave = (): void => {
+    if (this.presetMenuOpen) return;
     if (this.hoverHideTimer !== null) {
       window.clearTimeout(this.hoverHideTimer);
     }
     this.hoverHideTimer = window.setTimeout(() => {
+      if (this.presetMenuOpen) return;
       this.hoverVisible = false;
       this.syncDockVisibility();
     }, 320);
@@ -276,8 +362,81 @@ export class PresentationHud {
   private syncDockVisibility(): void {
     this.dockEl.classList.toggle(
       'is-visible',
-      this.deckActive && (this.pinnedVisible || this.hoverVisible),
+      this.deckActive && (this.pinnedVisible || this.hoverVisible || this.presetMenuOpen),
     );
+  }
+
+  private buildPresetPopover(): HTMLDivElement {
+    const popover = document.createElement('div');
+    popover.className = 'hud-preset-popover';
+    popover.setAttribute('role', 'listbox');
+    popover.setAttribute('aria-label', '選擇粒子轉場風格');
+    popover.setAttribute('aria-hidden', 'true');
+    popover.addEventListener('click', (e) => {
+      e.stopPropagation();
+    });
+
+    for (const category of PRESET_CATEGORY_ORDER) {
+      const items = PRESET_LIST.filter((preset) => preset.category === category);
+      if (items.length === 0) continue;
+
+      const section = document.createElement('div');
+      section.className = 'hud-preset-section';
+
+      const heading = document.createElement('div');
+      heading.className = 'hud-preset-section-title';
+      heading.textContent = `${PRESET_CATEGORY_LABELS[category]}（${items.length}）`;
+
+      const grid = document.createElement('div');
+      grid.className = 'hud-preset-grid';
+
+      for (const preset of items) {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.id = `btn-preset-${preset.id}`;
+        option.className = 'hud-preset-option';
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', 'false');
+
+        const head = document.createElement('div');
+        head.className = 'hud-preset-option-head';
+
+        const title = document.createElement('span');
+        title.className = 'hud-preset-option-title';
+        title.textContent = preset.label;
+
+        const badge = document.createElement('span');
+        badge.className = 'hud-preset-option-check';
+        badge.textContent = '使用中';
+
+        head.append(title, badge);
+
+        const desc = document.createElement('div');
+        desc.className = 'hud-preset-option-desc';
+        desc.textContent = preset.description;
+
+        option.append(head, desc);
+        option.addEventListener('click', (e) => {
+          e.stopPropagation();
+          option.blur();
+          this.setPresetMenuOpen(false);
+          this.callbacks.onSelectPreset(preset.id);
+        });
+
+        this.presetOptionBtns.set(preset.id, option);
+        grid.appendChild(option);
+      }
+
+      section.append(heading, grid);
+      popover.appendChild(section);
+    }
+
+    const footer = document.createElement('div');
+    footer.className = 'hud-preset-popover-footer';
+    footer.textContent = '放映中可隨時按 [ / ] 或 M 快速循環切換轉場';
+    popover.appendChild(footer);
+
+    return popover;
   }
 
   private createGroup(): HTMLDivElement {
@@ -301,6 +460,7 @@ export class PresentationHud {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       btn.blur();
+      this.setPresetMenuOpen(false);
       onClick();
     });
     return btn;

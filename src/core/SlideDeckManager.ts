@@ -111,7 +111,8 @@ export class SlideDeckManager {
       {
         id: 'demo',
         title: '效果demo',
-        description: '展示四大粒子轉場風格、程式碼短片、互動 HTML、SVG 輪廓與 3D 點雲互轉（11 頁）',
+        description:
+          '展示九大經典與進階 3D 粒子轉場風格、程式碼短片、互動 HTML、SVG 輪廓與 3D 點雲互轉（11 頁）',
         builtIn: true,
         pinned: true,
       },

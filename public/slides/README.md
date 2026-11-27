@@ -54,7 +54,15 @@
 ```
 
 ### 可用轉場風格（`preset`）
+**經典粒子**：
 - `"sweep"`：方向性掃描解構（預設）
 - `"curl-wind"`：微風流體飄散
 - `"depth-burst"`：3D 景深爆發重組
 - `"pixel-grid"`：高密度像素格點重組
+
+**進階 3D 粒子**：
+- `"vortex-spiral"`：3D 螺旋星系
+- `"sphere-morph"`：3D 球面旋轉
+- `"wave-ripple"`：3D 波浪布幕
+- `"prism-flip"`：3D 百葉稜柱翻轉
+- `"warp-tunnel"`：3D 星際穿梭

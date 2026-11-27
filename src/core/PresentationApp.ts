@@ -168,7 +168,8 @@ export class PresentationApp {
       },
       getTotalSlides: () => this.slides.length,
       isCurtainActive: () => this.curtain.getMode() !== 'none',
-      isModalOpen: () => this.hud.isHelpOpen() || this.dropzone.isOpen(),
+      isModalOpen: () =>
+        this.hud.isHelpOpen() || this.dropzone.isOpen() || this.hud.isPresetMenuOpen(),
     });
 
     this.viewport.subscribe((metrics) => {
@@ -374,7 +375,10 @@ export class PresentationApp {
     this.unmountActiveLiveSlide();
 
     const targetSlide = this.slides[clamped];
-    const preset = targetSlide.presetOverride ?? this.state.preset;
+    const preset =
+      targetSlide.presetOverride && PRESET_MAP[targetSlide.presetOverride]
+        ? targetSlide.presetOverride
+        : this.state.preset;
     const durationMs = targetSlide.durationMsOverride ?? PRESET_MAP[preset].defaultDurationMs;
 
     this.targetIndex = clamped;
@@ -482,6 +486,9 @@ export class PresentationApp {
   }
 
   public clearCurtainOrModal(): boolean {
+    if (this.hud.closePresetMenu()) {
+      return true;
+    }
     if (this.dropzone.closeModal()) {
       return true;
     }
