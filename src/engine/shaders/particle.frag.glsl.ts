@@ -21,17 +21,28 @@ void main() {
   vec2 p = gl_PointCoord - vec2(0.5);
   float mask = 1.0;
 
-  if (vPreset > 2.5) {
-    // 像素格點模式：微圓角數位方塊
+  if (abs(vPreset - 3.0) < 0.5) {
+    // 3: 像素格點模式：微圓角數位方塊
     vec2 d = abs(p) - vec2(0.36);
     float boxDist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
     mask = 1.0 - smoothstep(0.04, 0.12, boxDist);
+  } else if (abs(vPreset - 7.0) < 0.5) {
+    // 7: 3D 百葉稜柱：緊密柔和圓角方片，強化立體條柱實心感
+    vec2 d = abs(p) - vec2(0.39);
+    float boxDist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+    mask = 1.0 - smoothstep(0.02, 0.13, boxDist);
   } else {
-    // 柔焦圓點；3D 景深爆發依 Z 軸偏離程度增加散景柔和度
+    // 柔焦圓點；3D 爆發／3D 旋渦／3D 穿梭依 Z 軸景深動態調整散景柔和度
     float dist = length(p);
-    float bokehSoft = (vPreset > 1.5 && vPreset < 2.5)
-      ? clamp(0.14 + abs(vDepthOffset) * 0.16, 0.14, 0.36)
-      : 0.18;
+    bool dynamicBokeh =
+      abs(vPreset - 2.0) < 0.5 ||
+      abs(vPreset - 4.0) < 0.5 ||
+      vPreset > 7.5;
+    float bokehSoft = dynamicBokeh
+      ? clamp(0.14 + abs(vDepthOffset) * 0.17, 0.14, 0.38)
+      : (vPreset > 4.5 && vPreset < 6.5)
+        ? clamp(0.16 + abs(vDepthOffset) * 0.07, 0.16, 0.25)
+        : 0.18;
     mask = 1.0 - smoothstep(0.5 - bokehSoft, 0.5, dist);
   }
 
@@ -39,9 +50,10 @@ void main() {
     discard;
   }
 
-  // 3D 爆發過遠或極近時略微柔化透明度避免過曝
-  float depthAtten = 1.0 - smoothstep(1.3, 2.4, abs(vDepthOffset)) * 0.32;
-  float finalAlpha = vAlpha * activeFade * mask * depthAtten;
+  // 遠景適度柔化，極近鏡頭（z > 1.35）平滑淡出避免遮擋與破面
+  float depthAtten = 1.0 - smoothstep(1.3, 2.5, abs(vDepthOffset)) * 0.32;
+  float nearLensFade = 1.0 - smoothstep(1.32, 1.88, vDepthOffset) * 0.65;
+  float finalAlpha = vAlpha * activeFade * mask * depthAtten * nearLensFade;
 
   gl_FragColor = vec4(vColor, finalAlpha);
 }

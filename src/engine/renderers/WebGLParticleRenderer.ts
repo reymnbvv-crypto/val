@@ -22,6 +22,11 @@ const PRESET_INDEX: Record<TransitionPresetId, number> = {
   'curl-wind': 1,
   'depth-burst': 2,
   'pixel-grid': 3,
+  'vortex-spiral': 4,
+  'sphere-morph': 5,
+  'wave-ripple': 6,
+  'prism-flip': 7,
+  'warp-tunnel': 8,
 };
 
 export interface WebGLRendererHooks {

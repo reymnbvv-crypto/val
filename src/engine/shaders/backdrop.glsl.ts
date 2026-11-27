@@ -31,7 +31,7 @@ ${TRAJECTORY_GLSL}
 
 void main() {
   float rnd = hash12(vUv * 512.37);
-  float staggerSpan = uUseCapturedStart > 0.5 ? 0.24 : 0.42;
+  float staggerSpan = computeStaggerSpan(uPreset, uUseCapturedStart);
   float stagger = computeStagger(vUv, uPreset, uDirection, uOrigin, rnd);
   float localRaw = clamp((uProgress - stagger * staggerSpan) / max(0.001, 1.0 - staggerSpan), 0.0, 1.0);
   float localT = easeInOutCubic(localRaw);

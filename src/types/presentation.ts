@@ -2,7 +2,18 @@ import type * as THREE from 'three';
 
 export type SlideKind = 'image' | 'pdf-page' | 'clip' | 'video' | 'html' | 'svg' | 'mesh3d';
 
-export type TransitionPresetId = 'sweep' | 'curl-wind' | 'depth-burst' | 'pixel-grid';
+export type TransitionPresetId =
+  | 'sweep'
+  | 'curl-wind'
+  | 'depth-burst'
+  | 'pixel-grid'
+  | 'vortex-spiral'
+  | 'sphere-morph'
+  | 'wave-ripple'
+  | 'prism-flip'
+  | 'warp-tunnel';
+
+export type TransitionCategory = 'classic' | '3d';
 
 export type QualityLevel = 'medium' | 'high' | 'ultra';
 
@@ -173,15 +184,24 @@ export const QUALITY_ORDER: readonly QualityLevel[] = ['medium', 'high', 'ultra'
 
 export interface PresetMeta {
   id: TransitionPresetId;
+  category: TransitionCategory;
   label: string;
   shortLabel: string;
   description: string;
   defaultDurationMs: number;
 }
 
+export const PRESET_CATEGORY_ORDER: readonly TransitionCategory[] = ['classic', '3d'];
+
+export const PRESET_CATEGORY_LABELS: Record<TransitionCategory, string> = {
+  classic: '經典粒子',
+  '3d': '進階 3D 粒子',
+};
+
 export const PRESET_LIST: readonly PresetMeta[] = [
   {
     id: 'sweep',
+    category: 'classic',
     label: '方向性掃描解構',
     shortLabel: '掃描',
     description: '順應前後翻頁方向波浪掃描重組，俐落專業',
@@ -189,6 +209,7 @@ export const PRESET_LIST: readonly PresetMeta[] = [
   },
   {
     id: 'curl-wind',
+    category: 'classic',
     label: '微風流體飄散',
     shortLabel: '微風',
     description: '3D Curl Noise 柔和空氣流場，電影感過渡',
@@ -196,6 +217,7 @@ export const PRESET_LIST: readonly PresetMeta[] = [
   },
   {
     id: 'depth-burst',
+    category: 'classic',
     label: '3D 景深爆發重組',
     shortLabel: '3D 爆發',
     description: '立體透視與景深柔焦散開再凝聚',
@@ -203,10 +225,51 @@ export const PRESET_LIST: readonly PresetMeta[] = [
   },
   {
     id: 'pixel-grid',
+    category: 'classic',
     label: '高密度像素格點',
     shortLabel: '像素',
     description: '區塊階梯波紋與銳利數位像素重組',
     defaultDurationMs: 880,
+  },
+  {
+    id: 'vortex-spiral',
+    category: '3d',
+    label: '3D 螺旋星系',
+    shortLabel: '3D 旋渦',
+    description: '粒子沿 3D 螺旋力場捲入深空旋轉再展開重組',
+    defaultDurationMs: 1180,
+  },
+  {
+    id: 'sphere-morph',
+    category: '3d',
+    label: '3D 球面旋轉',
+    shortLabel: '3D 球體',
+    description: '畫面捲曲包覆成立體全像球體自轉半圈後攤平',
+    defaultDurationMs: 1200,
+  },
+  {
+    id: 'wave-ripple',
+    category: '3d',
+    label: '3D 波浪布幕',
+    shortLabel: '3D 波浪',
+    description: '整面粒子化為立體絲綢水波在深度軸起伏過渡',
+    defaultDurationMs: 1080,
+  },
+  {
+    id: 'prism-flip',
+    category: '3d',
+    label: '3D 百葉稜柱翻轉',
+    shortLabel: '3D 百葉',
+    description: '畫面切分為八根立體條柱依序 180° 翻轉並帶光澤',
+    defaultDurationMs: 1020,
+  },
+  {
+    id: 'warp-tunnel',
+    category: '3d',
+    label: '3D 星際穿梭',
+    shortLabel: '3D 穿梭',
+    description: '粒子擴張為 3D 光流圓柱隧道迎面飛掠切換新頁',
+    defaultDurationMs: 1100,
   },
 ];
 
