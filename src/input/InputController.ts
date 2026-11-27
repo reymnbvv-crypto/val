@@ -181,9 +181,10 @@ export class InputController {
       return;
     }
 
-    // 開啟簡報匯入彈窗（PDF / 多圖 / 多場次切換）
+    // 開啟簡報選擇／匯入選單（英文字母 O）
     if (e.code === 'KeyO' && !this.actions.isCurtainActive()) {
       e.preventDefault();
+      this.clearJumpBuffer();
       this.actions.openImport?.();
       return;
     }
@@ -223,8 +224,21 @@ export class InputController {
       return;
     }
 
-    // 數字鍵 0-9 累積跳頁
-    if (/^[0-9]$/.test(e.key)) {
+    // 數字 0：頁碼由 1 起算不會以 0 開頭；未在輸入頁碼時單按 0 開啟簡報選擇／匯入選單，接在 1–9 後則組合成 10、20 等頁碼
+    const isZeroKey =
+      e.key === '0' || (!e.shiftKey && (e.code === 'Digit0' || e.code === 'Numpad0'));
+    if (isZeroKey) {
+      e.preventDefault();
+      if (this.jumpBuffer.length === 0) {
+        this.actions.openImport?.();
+      } else {
+        this.appendJumpDigit('0');
+      }
+      return;
+    }
+
+    // 數字鍵 1–9 累積跳頁
+    if (/^[1-9]$/.test(e.key)) {
       e.preventDefault();
       this.appendJumpDigit(e.key);
       return;
@@ -382,7 +396,11 @@ export class InputController {
   }
 
   private appendJumpDigit(digit: string): void {
+    if (this.jumpBuffer.length === 0 && digit === '0') {
+      return;
+    }
     if (this.jumpBuffer.length >= 3) {
+      if (digit === '0') return;
       this.jumpBuffer = digit;
     } else {
       this.jumpBuffer += digit;

@@ -22,12 +22,12 @@ const SHORTCUT_ITEMS: readonly [string, string][] = [
   ['F5 / F', '進入／切換全螢幕（已攔截 F5 重整）'],
   ['B 或 .', '黑幕遮罩開關'],
   ['W 或 ,', '白幕遮罩開關'],
-  ['0–9 + Enter', '輸入頁碼直接跳頁'],
+  ['1–9（後可接 0）+ Enter', '輸入頁碼直接跳頁'],
   ['[ / ] 或 M', '切換粒子轉場風格'],
   ['Q', '切換粒子細緻度（中／高／超高）'],
   ['T', '緊急降級開關（粒子 ↔ 淡入淡出）'],
   ['H', '顯示／隱藏底部控制列'],
-  ['O', '切換庫內簡報／匯入本機檔案'],
+  ['O（字母）或單按 0', '切換庫內簡報／匯入本機檔案'],
   ['P / R / U', '短片與影片：暫停續播 / 重播 / 靜音切換'],
   ['Home / End', '跳至首頁 / 末頁'],
   ['Escape', '關閉遮罩或離開全螢幕'],
@@ -136,7 +136,7 @@ export class PresentationHud {
       this.importBtn = this.createButton('匯入簡報', 'btn-import-deck', () =>
         this.callbacks.onRequestImport?.(),
       );
-      this.importBtn.title = '匯入 PDF 或多張 16:9 簡報圖片';
+      this.importBtn.title = '快捷鍵 O（英文字母）或單按 0：切換庫內簡報／匯入本機檔案';
     } else {
       this.importBtn = null;
     }
