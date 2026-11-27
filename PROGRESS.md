@@ -7,6 +7,7 @@
 - `AGENTS.md` / `PROGRESS.md`：開發規範與跨對話進度檔。
 - `PLAN_ARCHITECTURE.md`：【臨時文件】五階段架構規劃與模組設計書。
 - `index.html` / `vite.config.ts` / `tsconfig.json` / `package.json`：離線 Vite + TypeScript + Three.js + `pdfjs-dist` 專案設定。
+- `.github/workflows/deploy.yml`：GitHub Actions 自動建置 `dist/` 並部署至 GitHub Pages 工作流程。
 - `public/slides/`：`manifest.json`（正式上台資料夾模式設定檔）與 `README.md`（Canva / PowerPoint / Google Slides 轉換指南）。
 - `src/main.ts` / `src/styles/main.css`：進入點與零 CDN 設計系統樣式。
 - `src/types/presentation.ts`：簡報、取樣器、轉場渲染器、風格與細緻度共用型別契約。
@@ -26,6 +27,7 @@
   - 本機離線打包 `pdfjs-dist`（Worker 輸出至 `dist/assets/`，零 CDN）。
   - 支援三種載入：全視窗拖曳 PDF／多圖、按 `O` 或控制列匯入、及 `public/slides/manifest.json` 正式資料夾模式（支援單一 PDF 逐頁覆寫風格）。
   - 內建 GPU 預載進度條與完整轉換教學（`public/slides/README.md`）。
+- **GitHub Pages 自動部署**：新增 `.github/workflows/deploy.yml` 透過 GitHub Actions 自動建置並部署 `dist/`。
 
 ## 3. 進行中與待辦事項（Next Steps）
 
