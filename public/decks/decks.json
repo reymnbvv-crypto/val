@@ -1,0 +1,16 @@
+{
+  "decks": [
+    {
+      "id": "demo",
+      "title": "內建全功能示範簡報",
+      "description": "展示靜態頁、即時程式碼短片、獨立 HTML 短片與粒子互轉",
+      "builtIn": true
+    },
+    {
+      "id": "default-slides",
+      "title": "主簡報資料夾（public/slides）",
+      "description": "讀取 public/slides/manifest.json（填入 PDF 或圖片後即自動放映）",
+      "manifestUrl": "./slides/manifest.json"
+    }
+  ]
+}

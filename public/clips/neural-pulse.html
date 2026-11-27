@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LLM 獨立 HTML 程式碼短片範本 — Neural Pulse</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #0d1218;
+      }
+      #clip-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="clip-canvas" width="1920" height="1080"></canvas>
+    <script>
+      (() => {
+        const canvas = document.getElementById('clip-canvas');
+        const ctx = canvas.getContext('2d');
+        const W = 1920;
+        const H = 1080;
+        const FONT_SANS =
+          '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "SF Pro Display", system-ui, sans-serif';
+        const FONT_MONO = '"SF Mono", "JetBrains Mono", ui-monospace, monospace';
+
+        // 建立 4 層神經網路拓撲座標
+        const layerSpecs = [
+          { x: 340, count: 4, label: 'INPUT' },
+          { x: 760, count: 6, label: 'ENCODE' },
+          { x: 1180, count: 6, label: 'ATTENTION' },
+          { x: 1580, count: 3, label: 'OUTPUT' },
+        ];
+
+        const layers = layerSpecs.map((spec) => {
+          const nodes = [];
+          const span = 520;
+          const top = 330;
+          for (let i = 0; i < spec.count; i++) {
+            const ratio = spec.count === 1 ? 0.5 : i / (spec.count - 1);
+            nodes.push({ x: spec.x, y: top + ratio * span });
+          }
+          return { ...spec, nodes };
+        });
+
+        const edges = [];
+        for (let l = 0; l < layers.length - 1; l++) {
+          const a = layers[l].nodes;
+          const b = layers[l + 1].nodes;
+          for (let i = 0; i < a.length; i++) {
+            for (let j = 0; j < b.length; j++) {
+              edges.push({
+                from: a[i],
+                to: b[j],
+                layerIdx: l,
+                seed: ((i * 7 + j * 13 + l * 29) % 100) / 100,
+              });
+            }
+          }
+        }
+
+        function drawFrame(t) {
+          ctx.fillStyle = '#0d1218';
+          ctx.fillRect(0, 0, W, H);
+
+          // 頁首資訊
+          ctx.fillStyle = '#dfb166';
+          ctx.font = `600 22px ${FONT_MONO}`;
+          ctx.fillText('STANDALONE HTML CLIP  ·  public/clips/neural-pulse.html', 112, 112);
+
+          ctx.fillStyle = '#f4f2ec';
+          ctx.font = `700 60px ${FONT_DISPLAY_SAFE()}`;
+          ctx.fillText('獨立 HTML 短片：神經網路訊號傳遞', 112, 192);
+
+          ctx.fillStyle = 'rgba(244, 242, 236, 0.62)';
+          ctx.font = `400 26px ${FONT_SANS}`;
+          ctx.fillText('可直接請 LLM 產出單一 .html 放進 public/clips/，零建置即支援粒子進退場', 112, 244);
+
+          const waveFront = (t * 0.42) % 1.35;
+
+          // 繪製連線與前向傳遞脈衝
+          for (const e of edges) {
+            const local = (waveFront - e.layerIdx * 0.34) / 0.36;
+            const active = local >= 0 && local <= 1;
+
+            ctx.beginPath();
+            ctx.moveTo(e.from.x, e.from.y);
+            ctx.lineTo(e.to.x, e.to.y);
+            ctx.strokeStyle = active
+              ? 'rgba(88, 184, 168, 0.36)'
+              : 'rgba(244, 242, 236, 0.08)';
+            ctx.lineWidth = active ? 2.2 : 1.2;
+            ctx.stroke();
+
+            if (active) {
+              const px = e.from.x + (e.to.x - e.from.x) * local;
+              const py = e.from.y + (e.to.y - e.from.y) * local;
+              ctx.beginPath();
+              ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+              ctx.fillStyle = e.seed > 0.5 ? '#dfb166' : '#58b8a8';
+              ctx.fill();
+            }
+          }
+
+          // 繪製神經元節點與層標籤
+          layers.forEach((layer, lIdx) => {
+            const highlight = Math.max(0, 1 - Math.abs(waveFront - lIdx * 0.34) * 3.2);
+
+            ctx.textAlign = 'center';
+            ctx.fillStyle = highlight > 0.2 ? '#dfb166' : 'rgba(244, 242, 236, 0.48)';
+            ctx.font = `600 22px ${FONT_MONO}`;
+            ctx.fillText(layer.label, layer.x, 920);
+
+            for (const n of layer.nodes) {
+              ctx.beginPath();
+              ctx.arc(n.x, n.y, 20 + highlight * 5, 0, Math.PI * 2);
+              ctx.fillStyle = '#0d1218';
+              ctx.fill();
+              ctx.strokeStyle =
+                highlight > 0.25 ? '#dfb166' : lIdx === 3 ? '#58b8a8' : 'rgba(244, 242, 236, 0.52)';
+              ctx.lineWidth = 3;
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.arc(n.x, n.y, 7, 0, Math.PI * 2);
+              ctx.fillStyle = highlight > 0.25 ? '#dfb166' : '#58b8a8';
+              ctx.fill();
+            }
+          });
+          ctx.textAlign = 'left';
+
+          // 右下角時間標記
+          ctx.fillStyle = 'rgba(244, 242, 236, 0.42)';
+          ctx.font = `500 22px ${FONT_MONO}`;
+          ctx.textAlign = 'right';
+          ctx.fillText(`CLIP TIME ${t.toFixed(1)}s`, W - 112, H - 64);
+          ctx.textAlign = 'left';
+        }
+
+        function FONT_DISPLAY_SAFE() {
+          return FONT_SANS;
+        }
+
+        let paused = false;
+        let elapsed = 0.85;
+        let lastTs = performance.now();
+
+        function loop(now) {
+          const dt = Math.min(0.1, (now - lastTs) / 1000);
+          lastTs = now;
+          if (!paused) {
+            elapsed += dt;
+            drawFrame(elapsed);
+          }
+          requestAnimationFrame(loop);
+        }
+
+        drawFrame(elapsed);
+        requestAnimationFrame(loop);
+
+        // 對接主播放器的標準橋接介面（供粒子進退場擷取即時影格）
+        window.__PRESENTATION_CLIP__ = {
+          captureCanvas: () => canvas,
+          renderAt: (timeSec) => {
+            elapsed = timeSec;
+            drawFrame(elapsed);
+          },
+          togglePause: () => {
+            paused = !paused;
+            lastTs = performance.now();
+            return paused;
+          },
+          restart: () => {
+            elapsed = 0;
+            paused = false;
+            lastTs = performance.now();
+            drawFrame(0);
+          },
+        };
+      })();
+    </script>
+  </body>
+</html>

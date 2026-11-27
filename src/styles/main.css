@@ -578,3 +578,66 @@ body {
   color: var(--text-secondary);
 }
 
+/* 獨立 HTML 程式碼短片 iframe（不搶走焦點與點擊，維持簡報筆操作一致） */
+.clip-iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #090b0e;
+  pointer-events: none;
+}
+
+/* 多場次簡報清單樣式 */
+.import-section-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin: 12px 0 8px 0;
+}
+
+.deck-catalog-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.deck-catalog-item {
+  appearance: none;
+  text-align: left;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.deck-catalog-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--border-strong);
+}
+
+.deck-catalog-item.is-current {
+  background: var(--surface-active);
+  border-color: rgba(223, 177, 102, 0.5);
+}
+
+.deck-catalog-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.deck-catalog-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+

@@ -1,12 +1,15 @@
+import type { DeckCatalogEntry } from '../types/presentation';
+
 export interface DropzoneCallbacks {
   onImportFiles(files: FileList | File[]): Promise<void>;
+  onSelectDeck(deckId: string): Promise<void>;
   onLoadDemo(): Promise<void>;
 }
 
 /**
- * 離線簡報匯入彈窗、全視窗拖曳感應層與預載進度遮罩：
- * - 任意時刻可直接將 Canva / PowerPoint / Google Slides 匯出的 `.pdf` 或多張圖片拖進視窗
- * - 預載時顯示精準頁數與進度條，確保上台前全頁完成 GPU Texture 上傳
+ * 離線簡報匯入彈窗、GitHub 多場次簡報切換器、全視窗拖曳感應層與預載進度遮罩：
+ * - 任意時刻可直接將 Canva / PowerPoint / Google Slides 匯出的 `.pdf`、多張圖片或獨立 `.html` 程式碼短片拖進視窗
+ * - 內建多場次目錄（讀取 public/decks/decks.json），可一鍵切換庫內各場簡報
  */
 export class DropzoneOverlay {
   private readonly rootEl: HTMLElement;
@@ -14,6 +17,7 @@ export class DropzoneOverlay {
 
   private readonly dragCurtainEl: HTMLDivElement;
   private readonly modalBackdropEl: HTMLDivElement;
+  private readonly deckListEl: HTMLDivElement;
   private readonly fileInputEl: HTMLInputElement;
   private readonly loadingBackdropEl: HTMLDivElement;
   private readonly loadingTitleEl: HTMLDivElement;
@@ -34,17 +38,20 @@ export class DropzoneOverlay {
     this.dragCurtainEl.innerHTML = `
       <div class="drop-drag-card">
         <div class="drop-drag-title">放開檔案立即載入簡報</div>
-        <div class="drop-drag-sub">支援 Canva / PowerPoint / Google Slides 匯出之 PDF 或多張 16:9 PNG / WebP / JPG</div>
+        <div class="drop-drag-sub">支援 PDF、多張 16:9 PNG / WebP / JPG，或獨立 .html 程式碼動畫短片</div>
       </div>
     `;
 
-    // 2. 匯入彈窗（點擊控制列「匯入簡報」或按 O 開啟）
+    // 2. 匯入與多場次選擇彈窗（點擊控制列「簡報 / 匯入」或按 O 開啟）
     this.fileInputEl = document.createElement('input');
     this.fileInputEl.type = 'file';
-    this.fileInputEl.accept = '.pdf,application/pdf,image/png,image/jpeg,image/webp';
+    this.fileInputEl.accept = '.pdf,application/pdf,image/png,image/jpeg,image/webp,.html,.htm,text/html';
     this.fileInputEl.multiple = true;
     this.fileInputEl.style.display = 'none';
     this.fileInputEl.addEventListener('change', this.handleFileInputChange);
+
+    this.deckListEl = document.createElement('div');
+    this.deckListEl.className = 'deck-catalog-list';
 
     this.modalBackdropEl = this.buildImportModal();
 
@@ -81,6 +88,33 @@ export class DropzoneOverlay {
     window.addEventListener('dragover', this.handleDragOver);
     window.addEventListener('dragleave', this.handleDragLeave);
     window.addEventListener('drop', this.handleDrop);
+  }
+
+  public setCatalog(entries: DeckCatalogEntry[], activeDeckId?: string): void {
+    this.deckListEl.replaceChildren();
+    for (const entry of entries) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'deck-catalog-item';
+      if (entry.id === activeDeckId) {
+        btn.classList.add('is-current');
+      }
+
+      const title = document.createElement('div');
+      title.className = 'deck-catalog-title';
+      title.textContent = entry.title;
+
+      const meta = document.createElement('div');
+      meta.className = 'deck-catalog-desc';
+      meta.textContent = entry.description ?? `?deck=${entry.id}`;
+
+      btn.append(title, meta);
+      btn.addEventListener('click', () => {
+        this.closeModal();
+        void this.callbacks.onSelectDeck(entry.id);
+      });
+      this.deckListEl.appendChild(btn);
+    }
   }
 
   public isOpen(): boolean {
@@ -138,13 +172,13 @@ export class DropzoneOverlay {
     const modal = document.createElement('div');
     modal.className = 'hud-help-modal import-modal';
     modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-label', '匯入簡報檔案');
+    modal.setAttribute('aria-label', '簡報管理與本機匯入');
 
     const header = document.createElement('div');
     header.className = 'hud-help-header';
     const title = document.createElement('h2');
     title.className = 'hud-help-title';
-    title.textContent = '匯入你的簡報（完全離線處理）';
+    title.textContent = '切換簡報或本機匯入（100% 離線處理）';
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
@@ -154,25 +188,32 @@ export class DropzoneOverlay {
     closeBtn.addEventListener('click', () => this.closeModal());
     header.append(title, closeBtn);
 
+    const catalogLabel = document.createElement('div');
+    catalogLabel.className = 'import-section-label';
+    catalogLabel.textContent = '儲存庫內建簡報（可透過 ?deck=<id> 直接開啟）';
+
+    const dropLabel = document.createElement('div');
+    dropLabel.className = 'import-section-label';
+    dropLabel.textContent = '或直接載入本機檔案（僅留在本機瀏覽器，不上傳）';
+
     const dropArea = document.createElement('div');
     dropArea.className = 'import-drop-area';
     dropArea.id = 'import-drop-area';
     dropArea.innerHTML = `
       <div class="import-drop-headline">拖曳檔案到此處，或點擊選取檔案</div>
-      <div class="import-drop-meta">支援單一 <strong>.pdf</strong> 簡報，或一次選取多張 <strong>PNG / WebP / JPG</strong>（自動依數字排序）</div>
+      <div class="import-drop-meta">支援單一 <strong>.pdf</strong>、多張 <strong>PNG / WebP / JPG</strong>，或 LLM 生成之獨立 <strong>.html</strong> 程式碼短片</div>
     `;
     dropArea.addEventListener('click', () => this.fileInputEl.click());
 
     const guide = document.createElement('div');
     guide.className = 'import-guide';
     guide.innerHTML = `
-      <div class="import-guide-title">如何從常見簡報軟體匯出（零跑版）</div>
+      <div class="import-guide-title">常見簡報軟體匯出與 GitHub 庫整合</div>
       <ul>
-        <li><strong>PowerPoint</strong>：檔案 → 匯出 → 建立 PDF（或另存為 PNG 圖片）</li>
-        <li><strong>Canva</strong>：分享 → 下載 → 選擇「標準 PDF」或 1920×1080 PNG</li>
-        <li><strong>Google Slides</strong>：檔案 → 下載 → PDF 文件（.pdf）</li>
+        <li><strong>PowerPoint / Canva / Google Slides</strong>：匯出為標準 <code>.pdf</code> 或 1920×1080 PNG</li>
+        <li><strong>LLM 程式碼短片</strong>：放進 <code>public/clips/</code>，在 <code>manifest.json</code> 用 <code>insertions</code> 穿插進 PDF 任意頁</li>
       </ul>
-      <div class="import-guide-note">正式上台建議將 PDF 放入 <code>public/slides/</code> 並設定 <code>manifest.json</code>，開啟網頁即自動預載放映。</div>
+      <div class="import-guide-note">正式多場次簡報可放進 <code>public/decks/&lt;場次&gt;/</code> 並於 <code>decks.json</code> 註冊。</div>
     `;
 
     const actions = document.createElement('div');
@@ -182,21 +223,21 @@ export class DropzoneOverlay {
     pickBtn.type = 'button';
     pickBtn.id = 'btn-pick-files';
     pickBtn.className = 'hud-btn is-active';
-    pickBtn.textContent = '選取 PDF 或圖片檔';
+    pickBtn.textContent = '選取 PDF / 圖片 / HTML 短片';
     pickBtn.addEventListener('click', () => this.fileInputEl.click());
 
     const demoBtn = document.createElement('button');
     demoBtn.type = 'button';
     demoBtn.id = 'btn-load-demo';
     demoBtn.className = 'hud-btn';
-    demoBtn.textContent = '切回內建 6 頁範例簡報';
+    demoBtn.textContent = '切回內建示範簡報';
     demoBtn.addEventListener('click', () => {
       this.closeModal();
       void this.callbacks.onLoadDemo();
     });
 
     actions.append(pickBtn, demoBtn);
-    modal.append(header, dropArea, guide, actions);
+    modal.append(header, catalogLabel, this.deckListEl, dropLabel, dropArea, guide, actions);
     backdrop.appendChild(modal);
     return backdrop;
   }

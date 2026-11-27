@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 
-export type SlideKind = 'image' | 'pdf-page' | 'video' | 'html' | 'svg' | 'mesh3d';
+export type SlideKind = 'image' | 'pdf-page' | 'clip' | 'video' | 'html' | 'svg' | 'mesh3d';
 
 export type TransitionPresetId = 'sweep' | 'curl-wind' | 'depth-burst' | 'pixel-grid';
 
@@ -12,6 +12,30 @@ export type RenderEngineMode = 'webgl' | 'fallback';
 
 export type AppStatus = 'idle' | 'loading' | 'presenting' | 'transitioning';
 
+export interface PointCloudData {
+  /** World-space 3D coordinates (x in [-1.778, 1.778], y in [-1, 1], z in [-1.5, 1.5]), length = count * 3 */
+  positions: Float32Array;
+  /** Normalized RGB colors in [0, 1], length = count * 3 */
+  colors: Float32Array;
+  count: number;
+}
+
+export interface LiveSlideController {
+  mount(containerEl: HTMLElement): void;
+  unmount(): void;
+  togglePause?(): boolean;
+  restart?(): void;
+  captureLiveFrame(): Promise<void> | void;
+}
+
+export interface DeckCatalogEntry {
+  id: string;
+  title: string;
+  description?: string;
+  manifestUrl?: string;
+  builtIn?: boolean;
+}
+
 export interface SlideDescriptor {
   id: string;
   kind: SlideKind;
@@ -19,7 +43,12 @@ export interface SlideDescriptor {
   src?: string;
   canvas?: HTMLCanvasElement;
   pdfPageIndex?: number;
+  clipId?: string;
+  clipOptions?: Record<string, unknown>;
+  svgMarkup?: string;
+  meshPreset?: 'torus-knot' | 'icosahedron' | 'orbital-rings';
   htmlElement?: HTMLElement;
+  htmlFactory?: () => HTMLElement;
   presetOverride?: TransitionPresetId;
   durationMsOverride?: number;
 }
@@ -27,11 +56,13 @@ export interface SlideDescriptor {
 export interface ParticleSampleData {
   texture: THREE.Texture | null;
   salienceTexture?: THREE.Texture | null;
+  pointCloud?: PointCloudData | null;
   dominantBgColor: { r: number; g: number; b: number };
   aspectRatio: number;
   sourceWidth: number;
   sourceHeight: number;
   previewElement: HTMLCanvasElement | HTMLImageElement;
+  liveController?: LiveSlideController;
   dispose(): void;
 }
 

@@ -510,8 +510,8 @@ function drawWrappedText(
 }
 
 /**
- * 動態產生 6 頁 1920x1080 內建範例簡報（零靜態大圖檔），
- * 涵蓋深／淺背景切換、數據圖表、架構圖與金句頁，方便立即測試粒子轉場與簡報筆。
+ * 動態產生 8 頁 1920x1080 內建全功能範例簡報：
+ * 涵蓋深／淺靜態頁、即時程式碼動畫短片（TypeScript + 獨立 HTML）、數據圖表與架構圖。
  */
 export function createDemoSlides(): SlideDescriptor[] {
   return [
@@ -528,10 +528,25 @@ export function createDemoSlides(): SlideDescriptor[] {
       canvas: renderSlide2Pillars(),
     },
     {
+      id: 'demo-clip-wave',
+      kind: 'clip',
+      title: '即時程式碼短片 — 粒子管線動態資料流',
+      clipId: 'data-wave',
+      presetOverride: 'curl-wind',
+    },
+    {
       id: 'demo-3',
       kind: 'image',
       title: 'GPU 效能基準與數據圖表',
       canvas: renderSlide3Metrics(),
+      presetOverride: 'pixel-grid',
+    },
+    {
+      id: 'demo-clip-html',
+      kind: 'clip',
+      title: '獨立 HTML 程式碼短片 — 神經網路訊號傳遞',
+      src: './clips/neural-pulse.html',
+      presetOverride: 'depth-burst',
     },
     {
       id: 'demo-4',

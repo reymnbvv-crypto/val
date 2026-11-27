@@ -14,6 +14,8 @@ export interface InputActions {
   cycleQuality(): void;
   toggleHud(): void;
   openImport?(): void;
+  toggleClipPause?(): void;
+  restartClip?(): void;
   onJumpBufferChange(buffer: string): void;
   getTotalSlides(): number;
   isCurtainActive(): boolean;
@@ -178,10 +180,23 @@ export class InputController {
       return;
     }
 
-    // 開啟簡報匯入彈窗（PDF / 多圖）
+    // 開啟簡報匯入彈窗（PDF / 多圖 / 多場次切換）
     if (e.code === 'KeyO' && !this.actions.isCurtainActive()) {
       e.preventDefault();
       this.actions.openImport?.();
+      return;
+    }
+
+    // 程式碼短片控制：P 暫停續播、R 重頭播放
+    if (e.code === 'KeyP' && !this.actions.isCurtainActive()) {
+      e.preventDefault();
+      this.actions.toggleClipPause?.();
+      return;
+    }
+
+    if (e.code === 'KeyR' && !this.actions.isCurtainActive()) {
+      e.preventDefault();
+      this.actions.restartClip?.();
       return;
     }
 

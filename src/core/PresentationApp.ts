@@ -3,6 +3,7 @@ import {
   PRESET_MAP,
   QUALITY_CONFIGS,
   QUALITY_ORDER,
+  type LiveSlideController,
   type ParticleSampleData,
   type PresentationState,
   type QualityLevel,
@@ -17,6 +18,7 @@ import { PresentationHud } from '../ui/PresentationHud';
 import { DropzoneOverlay } from '../ui/DropzoneOverlay';
 import { ParticleTransitionManager } from '../engine/ParticleTransitionManager';
 import { PdfSlideSampler } from '../engine/samplers/PdfSlideSampler';
+import { CodeClipSampler } from '../engine/samplers/CodeClipSampler';
 
 interface AppDomRefs {
   appShellEl: HTMLElement;
@@ -30,7 +32,7 @@ interface AppDomRefs {
 
 /**
  * 簡報播放器主協調器：
- * 管理簡報狀態機、16:9 舞台、離線 PDF／圖片預載、輸入控制、粒子轉場調度與緊急降級切換。
+ * 管理簡報狀態機、16:9 舞台、多場次與離線 PDF／程式碼短片預載、輸入控制、粒子轉場調度與緊急降級切換。
  */
 export class PresentationApp {
   private readonly dom: AppDomRefs;
@@ -40,11 +42,13 @@ export class PresentationApp {
   private readonly dropzone: DropzoneOverlay;
   private readonly input: InputController;
   private readonly pdfSampler: PdfSlideSampler;
+  private readonly codeClipSampler: CodeClipSampler;
   private readonly deckManager: SlideDeckManager;
   private readonly transitionManager: ParticleTransitionManager;
 
   private slides: SlideDescriptor[] = [];
   private samples: ParticleSampleData[] = [];
+  private activeLiveController: LiveSlideController | null = null;
   private state: PresentationState;
   private targetIndex = 0;
 
@@ -53,6 +57,7 @@ export class PresentationApp {
     this.viewport = new StageViewport(dom.letterboxEl, dom.stageEl);
     this.curtain = new ScreenCurtain(dom.curtainEl);
     this.pdfSampler = new PdfSlideSampler();
+    this.codeClipSampler = new CodeClipSampler();
     this.deckManager = new SlideDeckManager(this.pdfSampler);
 
     this.state = {
@@ -65,7 +70,7 @@ export class PresentationApp {
       curtain: 'none',
       isFullscreen: Boolean(document.fullscreenElement),
       jumpBuffer: '',
-      deckTitle: '內建範例簡報',
+      deckTitle: '內建全功能示範簡報',
     };
 
     this.hud = new PresentationHud(dom.hudRootEl, {
@@ -83,10 +88,13 @@ export class PresentationApp {
       onImportFiles: async (files) => {
         await this.handleLocalImport(files);
       },
+      onSelectDeck: async (deckId) => {
+        await this.handleSelectDeck(deckId);
+      },
       onLoadDemo: async () => {
         const deck = await this.deckManager.loadDemoDeck();
         await this.loadResolvedDeck(deck, false);
-        this.hud.showToast('已切回內建 6 頁範例簡報');
+        this.hud.showToast('已切回內建全功能示範簡報');
       },
     });
 
@@ -111,6 +119,7 @@ export class PresentationApp {
       },
     );
     this.transitionManager.registerSampler(this.pdfSampler);
+    this.transitionManager.registerSampler(this.codeClipSampler);
     this.state.engineMode = this.transitionManager.getMode();
 
     this.input = new InputController(dom.appShellEl, dom.stageEl, {
@@ -132,6 +141,8 @@ export class PresentationApp {
         this.hud.showToast(pinned ? '已釘選底部控制列（按 H 隱藏）' : '已隱藏控制列');
       },
       openImport: () => this.dropzone.openModal(),
+      toggleClipPause: () => this.toggleActiveClipPause(),
+      restartClip: () => this.restartActiveClip(),
       onJumpBufferChange: (buffer) => {
         this.state.jumpBuffer = buffer;
         this.syncHud();
@@ -155,8 +166,8 @@ export class PresentationApp {
       const showProgress = deck.sourceKind !== 'demo';
       await this.loadResolvedDeck(deck, showProgress, true);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '載入 manifest 失敗';
-      this.hud.showToast(`${msg}，已改載入內建範例簡報`, 'warn');
+      const msg = err instanceof Error ? err.message : '載入簡報清單失敗';
+      this.hud.showToast(`${msg}，已改載入內建示範簡報`, 'warn');
       const fallbackDeck = await this.deckManager.loadDemoDeck();
       await this.loadResolvedDeck(fallbackDeck, false, true);
     }
@@ -169,6 +180,7 @@ export class PresentationApp {
     respectUrlHash = false,
   ): Promise<void> {
     this.transitionManager.cancel();
+    this.unmountActiveLiveSlide();
     this.dom.slideLayerEl.classList.remove('is-masked');
     this.disposeSamples();
 
@@ -221,7 +233,25 @@ export class PresentationApp {
     if (deck.defaultPreset && PRESET_MAP[deck.defaultPreset]) {
       this.state.preset = deck.defaultPreset;
     }
+    this.dropzone.setCatalog(this.deckManager.getCatalog(), deck.deckId);
     await this.loadDeck(deck.slides, deck.title, showProgress, respectUrlHash);
+  }
+
+  private async handleSelectDeck(deckId: string): Promise<void> {
+    try {
+      this.dropzone.showLoading('正在載入所選簡報…', 0, 0);
+      const deck = await this.deckManager.loadDeckById(deckId);
+      if (!deck) {
+        this.dropzone.hideLoading();
+        return;
+      }
+      await this.loadResolvedDeck(deck, deck.sourceKind !== 'demo', false);
+      this.hud.showToast(`已切換簡報：「${deck.title}」（共 ${deck.slides.length} 頁）`);
+    } catch (err) {
+      this.dropzone.hideLoading();
+      const message = err instanceof Error ? err.message : '切換簡報失敗';
+      this.hud.showToast(message, 'warn');
+    }
   }
 
   private async handleLocalImport(files: FileList | File[]): Promise<void> {
@@ -263,6 +293,12 @@ export class PresentationApp {
     const toSample = this.samples[clamped];
     if (!fromSample || !toSample) return;
 
+    // 離開動態短片或互動頁的瞬間，即時擷取當下畫面送進 GPU 貼圖後暫停其迴圈
+    if (!this.transitionManager.isTransitioning && fromSample.liveController) {
+      void fromSample.liveController.captureLiveFrame();
+    }
+    this.unmountActiveLiveSlide();
+
     const targetSlide = this.slides[clamped];
     const preset = targetSlide.presetOverride ?? this.state.preset;
     const durationMs = targetSlide.durationMsOverride ?? PRESET_MAP[preset].defaultDurationMs;
@@ -273,7 +309,7 @@ export class PresentationApp {
     this.input.syncHash(clamped);
     this.syncHud();
 
-    // 隱藏底層靜態畫面，改由頂層轉場畫布接管
+    // 隱藏底層靜態／互動畫面，改由頂層粒子畫布接管
     this.dom.slideLayerEl.classList.add('is-masked');
 
     const options = { preset, durationMs, direction, origin };
@@ -341,6 +377,18 @@ export class PresentationApp {
     }
   }
 
+  public toggleActiveClipPause(): void {
+    if (!this.activeLiveController?.togglePause) return;
+    const paused = this.activeLiveController.togglePause();
+    this.hud.showToast(paused ? '已暫停短片（按 P 繼續）' : '已繼續播放短片');
+  }
+
+  public restartActiveClip(): void {
+    if (!this.activeLiveController?.restart) return;
+    this.activeLiveController.restart();
+    this.hud.showToast('已重頭播放短片');
+  }
+
   public toggleCurtain(mode: 'black' | 'white'): void {
     const next = this.curtain.toggle(mode);
     this.state.curtain = next;
@@ -380,6 +428,7 @@ export class PresentationApp {
 
   public dispose(): void {
     document.removeEventListener('fullscreenchange', this.handleFullscreenChange);
+    this.unmountActiveLiveSlide();
     this.input.dispose();
     this.viewport.dispose();
     this.dropzone.dispose();
@@ -396,12 +445,26 @@ export class PresentationApp {
   };
 
   private renderStaticSlide(index: number): void {
+    this.unmountActiveLiveSlide();
     const sample = this.samples[index];
     if (!sample) return;
+
+    if (sample.liveController) {
+      this.activeLiveController = sample.liveController;
+      sample.liveController.mount(this.dom.slideLayerEl);
+      return;
+    }
 
     const el = sample.previewElement;
     el.className = 'slide-visual';
     this.dom.slideLayerEl.replaceChildren(el);
+  }
+
+  private unmountActiveLiveSlide(): void {
+    if (this.activeLiveController) {
+      this.activeLiveController.unmount();
+      this.activeLiveController = null;
+    }
   }
 
   private disposeSamples(): void {
