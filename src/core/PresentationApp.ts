@@ -15,6 +15,7 @@ import { SlideDeckManager, type ResolvedDeck } from './SlideDeckManager';
 import { InputController } from '../input/InputController';
 import { ScreenCurtain } from '../ui/ScreenCurtain';
 import { PresentationHud } from '../ui/PresentationHud';
+import { ImageGuide } from '../ui/ImageGuide';
 import { DropzoneOverlay } from '../ui/DropzoneOverlay';
 import { ParticleTransitionManager } from '../engine/ParticleTransitionManager';
 import { PdfSlideSampler } from '../engine/samplers/PdfSlideSampler';
@@ -43,6 +44,7 @@ export class PresentationApp {
   private readonly viewport: StageViewport;
   private readonly curtain: ScreenCurtain;
   private readonly hud: PresentationHud;
+  private imageGuide?: ImageGuide;
   private readonly dropzone: DropzoneOverlay;
   private readonly input: InputController;
   private readonly pdfSampler: PdfSlideSampler;
@@ -168,8 +170,7 @@ export class PresentationApp {
       },
       getTotalSlides: () => this.slides.length,
       isCurtainActive: () => this.curtain.getMode() !== 'none',
-      isModalOpen: () =>
-        this.hud.isHelpOpen() || this.dropzone.isOpen() || this.hud.isPresetMenuOpen(),
+      isModalOpen: () => this.isOverlayOpen(),
     });
 
     this.viewport.subscribe((metrics) => {
@@ -196,6 +197,8 @@ export class PresentationApp {
   }
 
   public async enterLauncherMode(): Promise<void> {
+    this.imageGuide?.dispose();
+    this.imageGuide = undefined;
     this.transitionManager.cancel();
     this.unmountActiveLiveSlide();
     this.dom.slideLayerEl.classList.remove('is-masked');
@@ -272,6 +275,17 @@ export class PresentationApp {
 
     this.hud.setDeckActive(true);
     this.dropzone.forceClose();
+    this.imageGuide?.dispose();
+    this.imageGuide = undefined;
+    if (slides.some((s) => s.guide) && slides.every((s) => s.kind === 'image' && s.src)) {
+      this.imageGuide = new ImageGuide(this.dom.appShellEl, slides, {
+        goTo: (index) => this.goToSlide(index),
+        fullscreen: () => this.toggleFullscreen(),
+        settings: () => this.hud.togglePinnedDock(),
+        blocked: () => this.isOverlayOpen() || this.curtain.getMode() !== 'none',
+      }, deckTitle);
+      this.viewport.forceUpdate();
+    }
     this.renderStaticSlide(initialIdx);
     this.syncUrl(this.activeDeckId, initialIdx);
     this.syncHud();
@@ -382,6 +396,7 @@ export class PresentationApp {
     const durationMs = targetSlide.durationMsOverride ?? PRESET_MAP[preset].defaultDurationMs;
 
     this.targetIndex = clamped;
+    this.imageGuide?.select(clamped);
     this.state.currentIndex = clamped;
     this.state.status = 'transitioning';
     this.input.syncHash(clamped);
@@ -485,7 +500,13 @@ export class PresentationApp {
     this.syncHud();
   }
 
+  private isOverlayOpen(): boolean {
+    return !!this.imageGuide?.isOpen || this.hud.isHelpOpen() ||
+      this.dropzone.isOpen() || this.hud.isPresetMenuOpen();
+  }
+
   public clearCurtainOrModal(): boolean {
+    if (this.imageGuide?.close()) return true;
     if (this.hud.closePresetMenu()) {
       return true;
     }
@@ -521,6 +542,7 @@ export class PresentationApp {
   }
 
   public dispose(): void {
+    this.imageGuide?.dispose();
     document.removeEventListener('fullscreenchange', this.handleFullscreenChange);
     this.unmountActiveLiveSlide();
     this.input.dispose();
@@ -552,6 +574,8 @@ export class PresentationApp {
     const el = sample.previewElement;
     el.className = 'slide-visual';
     this.dom.slideLayerEl.replaceChildren(el);
+    this.imageGuide?.select(index);
+    this.imageGuide?.attachLinks(this.dom.slideLayerEl);
   }
 
   private unmountActiveLiveSlide(): void {

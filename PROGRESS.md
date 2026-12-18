@@ -13,11 +13,13 @@
 - `src/core/`：`PresentationApp.ts`（預設進首頁大廳、`?deck=` 雙向網址同步與返回大廳）、`SlideDeckManager.ts`（`pinned`＋`updatedAt` 自動排序、PDF 穿插與 `defaultVideoAutoplay`）、`StageViewport.ts`、`DemoDeckGenerator.ts`。
 - `src/input/InputController.ts`：簡報筆／鍵盤全映射、F5 防誤重整、數字跳頁（與單按 `0`／`O` 開選單零衝突）、Hash＋Query 同步、`KeyP`/`KeyR`/`KeyU` 控制。
 - `src/engine/`：`ParticleTransitionManager.ts`、7 種取樣器（含專屬 3D 微生物模組 `YersiniaPestis3D.ts`）、`WebGLParticleRenderer`（9 種轉場預設索引）、`CssFadeFallbackRenderer` 與 GLSL 著色器群（`trajectory.glsl.ts` 含 4 款經典＋5 款進階 3D 粒子軌跡）。
+- `src/ui/ImageGuide.ts`、`src/styles/image-guide.css` 負責圖片簡報的縮圖總覽、章節連結與原圖縮放。
 - `src/ui/`：`ScreenCurtain.ts`、`PresentationHud.ts`（底部控制列分組彈出轉場選單：經典粒子／進階 3D 粒子）、`DropzoneOverlay.ts`（方案 B 風格純色全畫面啟動大廳＋放映中切換彈窗＋同風格自訂深色下拉選單）。
 
 ## 2. 已完成功能
 
 - **電纜組報告**：新增 `public/decks/cable-1210/` 與大廳項目，`?deck=cable-1210` 直接開啟 10 頁 16:9 WebP 簡報。第 10 頁已移除內網網址，原始 PDF 未納入部署。
+- 電纜組報告可按 G 開啟總覽、Z 放大、Esc 關閉。第 2 頁可跳至第 3、9 頁。工程圖提供區域定位與拖曳。僅包含 `guide` 設定的全圖片簡報啟用導覽。
 
 - **Phase 1–5＋影片／`upload/` 收件匣基礎建設**：核心播放器、WebGL 粒子引擎＋Ping-Pong FBO 中斷、共用點雲粒子池、離線 PDF／多圖／`.mp4`＆`.webm`／LLM 短片／互動 DOM／SVG 輪廓／3D 網格取樣器、PWA 斷網快取與 GitHub Pages 自動部署（https://reymnbvv-crypto.github.io/val/）。
 - **整合「疾病媒介demo」黑死病報告（共 22 頁）**：20 頁 PDF ＋ 第 3 頁後歐洲擴散動態地圖（`black-death-europe-map.html`）＋ 第 7 頁後 3D 鼠疫桿菌（`YersiniaPestis3D.ts`）。

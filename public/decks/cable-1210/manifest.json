@@ -3,13 +3,52 @@
   "defaultPreset": "sweep",
   "slides": [
     { "src": "01.webp", "title": "電纜組報告" },
-    { "src": "02.webp", "title": "大綱", "preset": "wave-ripple", "durationMs": 920 },
-    { "src": "03.webp", "title": "台澎海纜系統圖" },
+    {
+      "src": "02.webp", "title": "大綱", "preset": "wave-ripple", "durationMs": 920,
+      "guide": {
+        "links": [
+          { "label": "配電加壓規劃方案", "page": 3, "box": [16.5, 36, 75, 12] },
+          { "label": "議題研討", "page": 9, "box": [16.5, 50, 21, 12] }
+        ]
+      }
+    },
+    { "src": "03.webp", "title": "台澎海纜系統圖", "guide": {
+      "focus": [{ "label": "系統圖", "box": [15, 17, 62, 68] }]
+    } },
     { "src": "04.webp", "title": "現場路徑示意", "preset": "prism-flip", "durationMs": 900 },
-    { "src": "05.webp", "title": "台澎海纜系統圖回顧" },
-    { "src": "06.webp", "title": "海纜配置與海床剖面" },
-    { "src": "07.webp", "title": "新設線路與施工範圍" },
-    { "src": "08.webp", "title": "涵洞與管路施工" },
+    { "src": "05.webp", "title": "台澎海纜系統圖回顧", "guide": {
+      "focus": [{ "label": "系統圖", "box": [15, 17, 62, 68] }]
+    } },
+    {
+      "src": "06.webp", "title": "海纜配置與海床剖面",
+      "guide": {
+        "focus": [
+          { "label": "海纜配置", "box": [0, 14, 66, 34] },
+          { "label": "海床剖面", "box": [3, 47, 63, 45] },
+          { "label": "責任分界點", "box": [64, 0, 36, 47] }
+        ]
+      }
+    },
+    {
+      "src": "07.webp", "title": "新設線路與施工範圍",
+      "guide": {
+        "focus": [
+          { "label": "施工範圍", "box": [0, 48, 62, 43] },
+          { "label": "新設線路", "box": [22, 10, 43, 45] },
+          { "label": "現場照片", "box": [62, 32, 37, 61] }
+        ]
+      }
+    },
+    {
+      "src": "08.webp", "title": "涵洞與管路施工",
+      "guide": {
+        "focus": [
+          { "label": "涵洞入口", "box": [1, 11, 38, 45] },
+          { "label": "線路路徑", "box": [20, 49, 43, 36] },
+          { "label": "現場照片", "box": [62, 5, 32, 69] }
+        ]
+      }
+    },
     { "src": "09.webp", "title": "議題研討", "preset": "wave-ripple", "durationMs": 920 },
     { "src": "10.webp", "title": "遠端監控、事故通報與礙掃作業" }
   ]

@@ -65,9 +65,16 @@ export interface DeckCatalogEntry {
   updatedAt?: string;
 }
 
+/** 圖片簡報的選用導覽。座標與寬高皆為原圖的百分比，page 從 1 起算。 */
+export interface ImageGuideConfig {
+  links?: { label: string; page: number; box: [number, number, number, number] }[];
+  focus?: { label: string; box: [number, number, number, number] }[];
+}
+
 export interface SlideDescriptor {
   id: string;
   kind: SlideKind;
+  guide?: ImageGuideConfig;
   title?: string;
   src?: string;
   canvas?: HTMLCanvasElement;

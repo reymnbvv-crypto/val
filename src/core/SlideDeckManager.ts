@@ -1,5 +1,6 @@
 import type {
   DeckCatalogEntry,
+  ImageGuideConfig,
   SlideDescriptor,
   SlideKind,
   TransitionPresetId,
@@ -9,6 +10,7 @@ import type { PdfPageOverride, PdfSlideSampler } from '../engine/samplers/PdfSli
 
 export interface ManifestSlideEntry {
   kind?: SlideKind;
+  guide?: ImageGuideConfig;
   src?: string;
   clipId?: string;
   clipOptions?: Record<string, unknown>;
@@ -459,6 +461,7 @@ export class SlideDeckManager {
       id,
       kind,
       title: entry.title ?? `第 ${order} 頁`,
+      guide: entry.guide,
       src: entry.src ? this.resolveAssetPath(entry.src, baseDir) : undefined,
       clipId: entry.clipId,
       clipOptions: entry.clipOptions,

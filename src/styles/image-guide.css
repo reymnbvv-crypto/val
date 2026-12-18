@@ -1,0 +1,174 @@
+/* 僅於選用圖片導覽的簡報保留控制列高度，避免遮住工程圖與頁尾。 */
+.with-guide {
+  --bar-height: calc(54px + env(safe-area-inset-bottom, 0px));
+  --guide-bg: #0e1d2f;
+  --guide-accent: #83dbf5;
+  --guide-line: #33475e;
+}
+.with-guide .viewport-letterbox { bottom: var(--bar-height); background: #070f19; }
+.with-guide .hud-bottom-hover-zone { display: none; }
+.with-guide .hud-dock { bottom: calc(var(--bar-height) + 8px); width: max-content; flex-wrap: wrap; justify-content: center; }
+.with-guide .hud-preset-picker { position: static; }
+.with-guide .hud-preset-popover { bottom: calc(100% + 4px); max-height: min(54vh, 485px); }
+.with-guide .hud-preset-trigger { position: relative; }
+.guide-bar {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--bar-height);
+  padding: 0 max(1.8vw, env(safe-area-inset-right)) env(safe-area-inset-bottom,0px) max(1.8vw,env(safe-area-inset-left));
+  background: var(--guide-bg);
+  z-index: 20;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  border-top: 1px solid var(--guide-line);
+}
+.guide-bar::before {
+  content: '';
+  position: absolute;
+  inset: -1px auto auto 0;
+  height: 2px;
+  width: var(--read);
+  background: var(--guide-accent);
+  transition: width .22s;
+}
+.guide-bar > div, .guide-dialog footer, .guide-dialog footer > div, .guide-dialog header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.guide-bar > div:last-child { justify-content: flex-end; }
+.guide-bar button, .guide-dialog button {
+  border: 0;
+  background: transparent;
+  color: #f1f6fc;
+  font: 500 14px/1.4 var(--font-sans);
+  white-space: nowrap;
+  padding: 0 12px;
+  border-radius: 7px;
+  cursor: pointer;
+  min-height: 38px;
+  min-width: 38px;
+  touch-action: manipulation;
+}
+.guide-bar button:disabled, .guide-dialog button:disabled { opacity: .3; cursor: default; }
+.guide-bar > div:first-child button, .guide-dialog header button { color: var(--guide-accent); }
+.guide-topic {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  color: #becfe1;
+  border-left: 1px solid var(--guide-line);
+  padding-left: 16px;
+}
+.guide-bar button.guide-counter { font: 600 14px var(--font-mono); letter-spacing: .04em; }
+.guide-bar > div:nth-child(2) button:not(.guide-counter) { font: 26px/1 Arial,sans-serif; }
+.guide-bar button:focus-visible, .guide-dialog button:focus-visible { outline: 2px solid var(--guide-accent); }
+.guide-bar button:enabled:hover, .guide-dialog button:enabled:hover, .guide-dialog button[aria-pressed=true] {
+  color: var(--guide-accent);
+  background: #213a52;
+}
+.guide-link {
+  position: absolute;
+  pointer-events: auto;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.guide-link:hover, .guide-link:focus-visible {
+  background: #2569b416;
+  outline: none;
+  box-shadow: inset 0 -2px #236e9f;
+}
+.guide-dialog {
+  width: min(1250px,94vw);
+  background: var(--guide-bg);
+  color: #fff;
+  border: 1px solid var(--guide-line);
+  border-radius: 14px;
+  padding: 0;
+  max-width: 100%;
+  max-height: 92%;
+  overflow: hidden;
+}
+.guide-dialog::backdrop { background: #040b14cf; }
+.guide-dialog[open] { display: flex; flex-direction: column; }
+.guide-dialog header, .guide-dialog footer {
+  padding: 8px 20px;
+  justify-content: space-between;
+  flex: none;
+}
+.guide-dialog strong { font-weight: 600; font-size: 17px; }
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0,1fr));
+  gap: 14px;
+  padding: 4px 16px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.guide-grid button {
+  padding: 5px 5px 9px;
+  text-align: left;
+  height: auto;
+  min-height: auto;
+  align-self: start;
+  white-space: normal;
+  border: 2px solid transparent;
+  font-size: 13px;
+}
+.guide-grid img { display: block; width: 100%; aspect-ratio: 16/9; margin-bottom: 9px; }
+.guide-grid [aria-current] { border-color: var(--guide-accent); color: var(--guide-accent); }
+.guide-dialog.is-detail {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+.guide-scroller {
+  display: flex;
+  background: #060d17;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  cursor: grab;
+  scrollbar-width: thin;
+  scrollbar-color: #48748f #071322;
+}
+.guide-scroller:active { cursor: grabbing; }
+.guide-scroller img { margin: auto; flex: none; aspect-ratio: 16/9; align-self: flex-start; pointer-events: none; }
+.guide-dialog footer { padding-bottom: max(8px,env(safe-area-inset-bottom)); }
+.guide-dialog footer div:empty { display:none; }
+.guide-dialog footer div:last-child { margin-inline: auto; }
+.guide-dialog footer div:not(:empty) + div { margin-inline: 0; }
+.guide-dialog footer div:last-child button:nth-child(2) { min-width: 75px; font-variant-numeric: tabular-nums; }
+/* 全螢幕保留原本的上台操作方式，移到最下方或按 H 喚出放映控制。 */
+:fullscreen .with-guide .viewport-letterbox { bottom: 0; background: black; }
+:fullscreen .guide-bar { display: none; }
+:fullscreen .with-guide .hud-bottom-hover-zone { display: block; }
+:fullscreen .with-guide .hud-dock { bottom: 12px; }
+@media (max-width: 820px) {
+  .guide-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .guide-topic { display: none; }
+  .guide-bar { display: flex; justify-content: space-between; }
+}
+@media (max-width: 600px) {
+  .guide-bar > div, .guide-dialog footer > div { gap: 0; }
+  .guide-bar button, .guide-dialog footer button { padding: 0 7px; font-size: 13px; min-width: 32px; }
+  .guide-dialog header, .guide-dialog footer { padding-inline: 10px; }
+  .guide-dialog footer { flex-wrap: wrap; justify-content: center; }
+  .guide-dialog strong { font-size: 14px; }
+  .guide-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; padding: 4px 8px 12px; }
+  .guide-bar button.guide-counter { padding-inline: 3px; font-size: 12px; }
+  .with-guide .hud-group { flex-wrap: wrap; justify-content: center; }
+  .guide-bar > div:last-child button:last-child { display: none; }
+}
+@media (max-height: 500px) {
+  .with-guide { --bar-height: 42px; }
+  .guide-dialog header, .guide-dialog footer { padding-block: 2px; }
+  .with-guide .hud-preset-popover { max-height: 42vh; }
+}
