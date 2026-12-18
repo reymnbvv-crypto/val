@@ -1,6 +1,6 @@
 # PROGRESS.md — 粒子轉場網頁簡報系統開發進度
 
-> 最後更新：2026-11-27
+> 最後更新：2026-12-18
 
 ## 1. 目前檔案架構
 
@@ -16,6 +16,8 @@
 - `src/ui/`：`ScreenCurtain.ts`、`PresentationHud.ts`（底部控制列分組彈出轉場選單：經典粒子／進階 3D 粒子）、`DropzoneOverlay.ts`（方案 B 風格純色全畫面啟動大廳＋放映中切換彈窗＋同風格自訂深色下拉選單）。
 
 ## 2. 已完成功能
+
+- **電纜組報告**：新增 `public/decks/cable-1210/` 與大廳項目，`?deck=cable-1210` 直接開啟 10 頁 16:9 WebP 簡報。第 10 頁已移除內網網址，原始 PDF 未納入部署。
 
 - **Phase 1–5＋影片／`upload/` 收件匣基礎建設**：核心播放器、WebGL 粒子引擎＋Ping-Pong FBO 中斷、共用點雲粒子池、離線 PDF／多圖／`.mp4`＆`.webm`／LLM 短片／互動 DOM／SVG 輪廓／3D 網格取樣器、PWA 斷網快取與 GitHub Pages 自動部署（https://reymnbvv-crypto.github.io/val/）。
 - **整合「疾病媒介demo」黑死病報告（共 22 頁）**：20 頁 PDF ＋ 第 3 頁後歐洲擴散動態地圖（`black-death-europe-map.html`）＋ 第 7 頁後 3D 鼠疫桿菌（`YersiniaPestis3D.ts`）。

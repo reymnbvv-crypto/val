@@ -1,0 +1,16 @@
+{
+  "title": "11.4 kV 配電加壓會議｜電纜組報告",
+  "defaultPreset": "sweep",
+  "slides": [
+    { "src": "01.webp", "title": "電纜組報告" },
+    { "src": "02.webp", "title": "大綱", "preset": "wave-ripple", "durationMs": 920 },
+    { "src": "03.webp", "title": "台澎海纜系統圖" },
+    { "src": "04.webp", "title": "現場路徑示意", "preset": "prism-flip", "durationMs": 900 },
+    { "src": "05.webp", "title": "台澎海纜系統圖回顧" },
+    { "src": "06.webp", "title": "海纜配置與海床剖面" },
+    { "src": "07.webp", "title": "新設線路與施工範圍" },
+    { "src": "08.webp", "title": "涵洞與管路施工" },
+    { "src": "09.webp", "title": "議題研討", "preset": "wave-ripple", "durationMs": 920 },
+    { "src": "10.webp", "title": "遠端監控、事故通報與礙掃作業" }
+  ]
+}
